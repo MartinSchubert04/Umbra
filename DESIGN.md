@@ -47,7 +47,8 @@ tracking (`.section-title`). Icons are Lucide (`@lucide/svelte`), 13–16 px, li
 
 - **Titlebar** (`Titlebar.svelte`): eclipse logo, "Umbra", an eye-off icon when hidden from
   capture, the **Listen / Stop** button (red with a pulsing dot and a 5-bar level meter while
-  listening), then icon buttons: Settings, Click-through, Hide. Drag from any gap.
+  listening), then icon buttons: Settings, Click-through, Hide (–, keeps running) and Quit (×,
+  red on hover, asks first in **ConfirmQuit**). Drag from any gap.
 - **Answer card** (`AnswerCard.svelte`): "ANSWER" label, a chip ("Waiting for Claude",
   "Writing", or the latency), copy button; the question in two faint lines; the answer as light
   markdown (bold brighter, inline code in a bordered pill, code blocks on `--bg-solid`).
@@ -58,14 +59,17 @@ tracking (`.section-title`). Icons are Lucide (`@lucide/svelte`), 13–16 px, li
   resize grip.
 - **Settings** (`Settings.svelte`): a panel over everything with Ethereon's collapsible
   **Section** cards (icon, title, summary). Inside: radio lists, **Seg** (segmented control with a
-  sliding pill), **Switch**, fields with hints, copyable command boxes.
+  sliding pill), **Switch**, fields with hints, copyable command boxes. Bottom row: Check for
+  updates (left), the version, Quit (right).
+- **ConfirmQuit** (`ConfirmQuit.svelte`): a small dialog over a dark scrim before Umbra closes for
+  good. Focus starts on Cancel; Esc or a click outside cancels; Quit is `.btn.danger.solid`.
 - Buttons: `.btn` (lifts 1 px on hover, sinks on press), `.btn.primary`, `.btn.danger`,
   `.btn.ghost`, `.btn.sm`, `.icon-btn` (`.on` = inverted). Chips: `.chip` (`.ok/.warn/.bad`).
 
 ## 5. Layout
 
 ```
-titlebar      42 px   logo · name · · · [● Listen] ⚙ ⇱ –
+titlebar      42 px   logo · name · · · [● Listen] ⚙ ⇱ – ×
 answer card   3 fr
 transcript    2 fr
 footer        [ Ask Claude…            ] [↑ Ask]

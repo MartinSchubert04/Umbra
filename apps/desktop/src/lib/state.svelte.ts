@@ -24,6 +24,8 @@ export const ui = $state({
   messageKind: "info" as "info" | "error",
   /** Settings abierto encima de todo. */
   settings_open: false,
+  /** El cartel que confirma antes de cerrar Umbra del todo. */
+  confirmQuit: false,
   /** Cuando se mando la ultima pregunta (para mostrar "waiting for Claude"). */
   askedAt: 0,
   update: null as UpdateInfo | null,

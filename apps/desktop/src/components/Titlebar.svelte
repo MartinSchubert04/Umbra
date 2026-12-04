@@ -1,7 +1,7 @@
 <!-- Barra de titulo (la ventana no tiene marco): nombre, el boton de escuchar con el nivel
      del audio, y settings / click-through / esconder. Se arrastra desde cualquier hueco. -->
 <script lang="ts">
-  import { EyeOff, Minus, MousePointerClick, Settings } from "@lucide/svelte";
+  import { EyeOff, Minus, MousePointerClick, Settings, X } from "@lucide/svelte";
   import { api } from "../lib/api";
   import { run, toggleListen, ui } from "../lib/state.svelte";
 
@@ -50,6 +50,9 @@
     </button>
     <button class="icon-btn" onclick={() => run(() => api.hide())} title="Hide (Ctrl+Shift+Space). Umbra keeps listening." aria-label="Hide">
       <Minus size={15} />
+    </button>
+    <button class="icon-btn close" onclick={() => (ui.confirmQuit = true)} title="Quit Umbra" aria-label="Quit Umbra">
+      <X size={15} />
     </button>
   </span>
 </header>
@@ -127,5 +130,12 @@
   .tools {
     display: flex;
     gap: 2px;
+  }
+  /* La cruz se pone roja al pasar por encima: avisa que cierra, no esconde. */
+  @media (hover: hover) and (pointer: fine) {
+    .close:hover {
+      color: var(--accent-ink);
+      background: var(--danger);
+    }
   }
 </style>

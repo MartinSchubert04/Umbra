@@ -7,6 +7,7 @@
   import TranscriptCard from "./components/TranscriptCard.svelte";
   import Footer from "./components/Footer.svelte";
   import Settings from "./components/Settings.svelte";
+  import ConfirmQuit from "./components/ConfirmQuit.svelte";
   import { init, ui } from "./lib/state.svelte";
 
   onMount(() => {
@@ -14,7 +15,12 @@
   });
 
   function key(e: KeyboardEvent) {
-    if (e.key === "Escape" && ui.settings_open) {
+    if (e.key === "Escape" && ui.confirmQuit) {
+      ui.confirmQuit = false;
+      e.preventDefault();
+    } else if (ui.confirmQuit) {
+      // Con el cartel abierto no corren los atajos de la ventana.
+    } else if (e.key === "Escape" && ui.settings_open) {
       ui.settings_open = false;
       e.preventDefault();
     } else if (e.key === "," && e.ctrlKey) {
@@ -35,6 +41,7 @@
     </div>
     <Footer />
     {#if ui.settings_open}<Settings />{/if}
+    {#if ui.confirmQuit}<ConfirmQuit />{/if}
   {/if}
 </main>
 

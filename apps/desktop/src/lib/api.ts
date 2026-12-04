@@ -102,6 +102,7 @@ export const api = {
   modelDownload: (name: string) => invoke<void>("model_download", { name }),
   mcpInfo: () => invoke<McpInfo>("mcp_info"),
   updateNow: () => invoke<void>("update_now"),
+  updateCheck: () => invoke<UpdateInfo | null>("update_check"),
   copy: (text: string) => invoke<void>("copy", { text }),
   hide: () => invoke<void>("window_hide"),
   clickThrough: (on: boolean) => invoke<void>("click_through", { on }),

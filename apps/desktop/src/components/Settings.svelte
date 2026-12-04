@@ -22,6 +22,23 @@
   let exe = $state("");
   let version = $state("");
   let copied = $state("");
+  // Boton de actualizar: "checking" mientras pregunta; "latest" un rato si ya esta al dia.
+  let upd = $state<"" | "checking" | "latest">("");
+  let updErr = $state("");
+
+  async function checkUpdate() {
+    if (ui.update?.status === "ready") return run(() => api.updateNow());
+    upd = "checking";
+    updErr = "";
+    try {
+      const r = await api.updateCheck();
+      upd = r ? "" : "latest";
+      if (!r) setTimeout(() => (upd = ""), 3000);
+    } catch (e) {
+      upd = "";
+      updErr = errText(e);
+    }
+  }
 
   type Opt<K extends keyof Settings> = { value: Settings[K]; label: string }[];
   const TRIGGERS: Opt<"trigger"> = [
@@ -239,8 +256,26 @@
     </Section>
 
     <div class="bottom">
-      <span class="faint">Umbra {version}. Closing the window hides it; Umbra keeps listening.</span>
-      <button class="btn danger" onclick={() => api.quit()}><Power size={13} /> Quit</button>
+      <button
+        class="btn"
+        onclick={checkUpdate}
+        disabled={upd === "checking" || ui.update?.status === "downloading"}
+        title={ui.update?.status === "ready" ? "Installs now and restarts Umbra" : "Look for a new version now"}
+      >
+        {#if ui.update?.status === "ready"}
+          <Download size={13} /> Install {ui.update.version}
+        {:else if ui.update?.status === "downloading"}
+          <RefreshCw size={13} class="spin" /> Downloading {ui.update.version}
+        {:else if upd === "checking"}
+          <RefreshCw size={13} class="spin" /> Checking
+        {:else if upd === "latest"}
+          <Check size={13} /> Up to date
+        {:else}
+          <RefreshCw size={13} /> Check for updates
+        {/if}
+      </button>
+      <span class="faint ellipsis" class:bad={updErr} title={updErr}>{updErr || `Umbra ${version}`}</span>
+      <button class="btn danger" onclick={() => (ui.confirmQuit = true)}><Power size={13} /> Quit</button>
     </div>
   </div>
 </div>
@@ -403,5 +438,10 @@
   }
   .bottom .faint {
     flex: 1;
+    min-width: 0;
+    text-align: center;
+  }
+  .bottom .faint.bad {
+    color: var(--danger);
   }
 </style>

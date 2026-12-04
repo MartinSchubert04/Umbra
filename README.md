@@ -9,7 +9,7 @@ theme) that screen sharing, recordings and screenshots can't see.
 
 ```
 ╭──────────────────────────────────────────────╮
-│ ◐ Umbra                [● ▂▃▅ Stop]  ⚙  ⇱  – │
+│ ◐ Umbra             [● ▂▃▅ Stop]  ⚙  ⇱  –  × │
 │ ┌ ANSWER                         1.4 s    ⧉ ┐ │
 │ │ How would you scale this service?         │ │
 │ │ Horizontally behind a load balancer, with │ │
@@ -67,7 +67,7 @@ Whisper time per sentence, from the end of the sentence to the text:
 Download `Umbra-x.y.z-setup.exe` from [Releases](https://github.com/MartinSchubert04/Umbra/releases).
 It installs for your user only, without admin rights.
 
-Then open settings (`s` in the window) → **engine** to paste a Deepgram key (or download a Whisper
+Then open Settings (⚙ or `Ctrl+,`) → **engine** to paste a Deepgram key (or download a Whisper
 model), and → **claude** to copy the Claude Code commands.
 
 ## Connect Claude Code

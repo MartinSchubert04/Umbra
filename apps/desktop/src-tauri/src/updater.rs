@@ -128,6 +128,18 @@ pub async fn apply(app: &AppHandle) {
     }
 }
 
+/// Boton "Check for updates" de Settings: busca ya, sin esperar los 5 minutos. Si hay una
+/// version nueva la baja antes de volver (el evento "update" avisa "downloading" mientras
+/// tanto); devuelve lo que quedo pendiente, o nada si ya esta al dia.
+#[tauri::command]
+pub async fn update_check(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    if cfg!(debug_assertions) {
+        return Err("Updates only work in the installed app".into());
+    }
+    check_and_download(&app).await?;
+    Ok(status(&app))
+}
+
 /// Click en "update X.Y.Z" de la statusline: instala ya aunque este escuchando.
 #[tauri::command]
 pub async fn update_now(app: AppHandle) {

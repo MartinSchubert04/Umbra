@@ -126,6 +126,7 @@ pub fn run() {
             commands::click_through,
             commands::quit,
             updater::update_now,
+            updater::update_check,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
