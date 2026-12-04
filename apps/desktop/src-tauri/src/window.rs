@@ -14,8 +14,8 @@ use umbra_core::config::WindowBox;
 
 use crate::AppState;
 
-const SIZE: (f64, f64) = (460.0, 560.0);
-const MIN: (f64, f64) = (320.0, 220.0);
+const SIZE: (f64, f64) = (460.0, 620.0);
+const MIN: (f64, f64) = (360.0, 380.0);
 
 pub fn create(app: &AppHandle) -> tauri::Result<WebviewWindow> {
     let s = app.state::<AppState>().hub.settings();

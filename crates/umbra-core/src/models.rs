@@ -14,10 +14,10 @@ pub struct Model {
 }
 
 pub const MODELS: &[Model] = &[
-    Model { name: "tiny", file: "ggml-tiny.bin", mb: 75, note: "fastest, rough" },
-    Model { name: "base", file: "ggml-base.bin", mb: 142, note: "fast, good for clear audio" },
-    Model { name: "small", file: "ggml-small.bin", mb: 466, note: "balanced" },
-    Model { name: "turbo", file: "ggml-large-v3-turbo-q5_0.bin", mb: 547, note: "best, needs a fast CPU" },
+    Model { name: "tiny", file: "ggml-tiny.bin", mb: 75, note: "~0.15 s per sentence, rough in Spanish" },
+    Model { name: "base", file: "ggml-base.bin", mb: 142, note: "~0.3 s per sentence, recommended" },
+    Model { name: "small", file: "ggml-small.bin", mb: 466, note: "~1 s per sentence, more accurate" },
+    Model { name: "turbo", file: "ggml-large-v3-turbo-q5_0.bin", mb: 547, note: "best text but 5-15 s per sentence on CPU: not live" },
 ];
 
 const BASE_URL: &str = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/";

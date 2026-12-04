@@ -6,8 +6,6 @@ import { api, errText, type Answer, type Ask, type Line, type Settings, type Sna
 /** Frases que se dibujan (las viejas siguen en el backend y en el MCP). */
 const KEEP_LINES = 400;
 
-export type Mode = "NORMAL" | "INSERT" | "COMMAND";
-
 export const ui = $state({
   ready: false,
   lines: [] as Line[],
@@ -21,19 +19,24 @@ export const ui = $state({
   clickThrough: false,
   hotkeys: [] as Snapshot["hotkeys"],
   busyHotkeys: [] as string[],
-  mode: "NORMAL" as Mode,
-  /** Lo que se muestra en la linea de comandos cuando no se esta escribiendo. */
+  /** El aviso de la barra de abajo. */
   message: "" as string,
   messageKind: "info" as "info" | "error",
-  float: null as null | "settings" | "help",
+  /** Settings abierto encima de todo. */
+  settings_open: false,
   /** Cuando se mando la ultima pregunta (para mostrar "waiting for Claude"). */
   askedAt: 0,
   update: null as UpdateInfo | null,
 });
 
+let sayTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Un aviso abajo; los de informacion se van solos, los errores quedan hasta el proximo. */
 export function say(text: string, kind: "info" | "error" = "info") {
   ui.message = text;
   ui.messageKind = kind;
+  clearTimeout(sayTimer);
+  if (kind === "info") sayTimer = setTimeout(() => (ui.message = ""), 2500);
 }
 
 export function applyOpacity(pct: number) {
@@ -54,7 +57,7 @@ export async function init() {
   ui.busyHotkeys = s.busy_hotkeys;
   ui.update = s.update;
   applyOpacity(s.settings.opacity);
-  if (s.busy_hotkeys.length) say(`E: hotkeys taken by another app: ${s.busy_hotkeys.join(", ")}`, "error");
+  if (s.busy_hotkeys.length) say(`Hotkeys taken by another app: ${s.busy_hotkeys.join(", ")}`, "error");
   ui.ready = true;
 
   await on<Line>("line", (e) => {
@@ -74,20 +77,20 @@ export async function init() {
   await on<{ who: Speaker; rms: number }>("level", (e) => (ui.level[e.payload.who] = e.payload.rms));
   await on<UpdateInfo | null>("update", (e) => (ui.update = e.payload));
   await on<boolean>("click_through", (e) => (ui.clickThrough = e.payload));
-  await on<string>("error", (e) => say(`E: ${e.payload}`, "error"));
+  await on<string>("error", (e) => say(e.payload, "error"));
   await on("cleared", () => {
     ui.lines = [];
     ui.answer = { ask_id: null, text: "", done: true, latency_ms: null };
   });
 }
 
-/** Corre una accion del backend y muestra el error en la linea de comandos. */
+/** Corre una accion del backend y muestra el error en la barra de abajo. */
 export async function run(f: () => Promise<unknown>, ok?: string) {
   try {
     await f();
     if (ok) say(ok);
   } catch (e) {
-    say(`E: ${errText(e)}`, "error");
+    say(errText(e), "error");
   }
 }
 
@@ -102,6 +105,6 @@ export async function saveSettings(patch: Partial<Settings>) {
     ui.settings = await api.settingsSet(next);
     applyOpacity(ui.settings.opacity);
   } catch (e) {
-    say(`E: ${errText(e)}`, "error");
+    say(errText(e), "error");
   }
 }

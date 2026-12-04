@@ -1,4 +1,5 @@
-/* Piezas comunes. Solo variables de theme.css: ningun color fijo aca. */
+/* Piezas comunes, las de Ethereon (styles/base.css de ese repo). Solo variables de
+   theme.css: ningun color fijo aca. */
 
 * {
   box-sizing: border-box;
@@ -9,11 +10,12 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
+  /* La ventana es transparente: el fondo lo pinta .shell con la opacidad elegida. */
   background: transparent;
-  color: var(--fg);
+  color: var(--text);
   font-family: var(--font);
-  font-size: var(--font-size);
-  line-height: var(--line);
+  font-size: 13px;
+  line-height: 1.45;
   font-variant-ligatures: none;
   -webkit-font-smoothing: antialiased;
   user-select: none;
@@ -24,84 +26,271 @@ body {
   height: 100%;
 }
 
-button,
-input,
-select,
-textarea {
+button {
   font: inherit;
   color: inherit;
-}
-
-button {
   background: none;
   border: 0;
   padding: 0;
   cursor: pointer;
 }
 
-input[type="text"],
-input[type="password"],
+input,
+select,
 textarea {
-  background: var(--cursorline);
-  border: 1px solid var(--separator);
-  border-radius: 0;
-  padding: 3px 7px;
+  font: inherit;
+  color: var(--text);
+  background: var(--panel-2);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 7px 10px;
   outline: none;
   width: 100%;
+  user-select: text;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:hover,
+textarea:hover {
+  border-color: var(--line-strong);
+}
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-3);
+}
+input,
+select {
+  height: 34px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+input[type="range"] {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+}
+input[type="range"]:focus-visible {
+  box-shadow: none;
+}
+select option {
+  background: var(--panel);
+  color: var(--text);
 }
 
-input:focus,
-textarea:focus {
-  border-color: var(--identifier);
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 70%, transparent);
+  outline-offset: 2px;
 }
 
 ::selection {
-  background: var(--visual);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--separator);
+  background: color-mix(in srgb, var(--text) 16%, transparent);
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
 }
-::-webkit-scrollbar-track {
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
   background: transparent;
 }
 
-/* Boton estilo Neovim: texto entre corchetes, inverso al pasar. */
-.btn {
-  padding: 0 5px;
-  color: var(--identifier);
-}
-.btn:hover:not(:disabled) {
-  background: var(--identifier);
-  color: var(--mode-ink);
-}
-.btn:disabled {
-  color: var(--comment);
-  cursor: default;
-}
-.btn.danger {
-  color: var(--diag-error);
-}
-.btn.danger:hover {
-  background: var(--diag-error);
+code,
+pre {
+  font-family: var(--mono);
 }
 
-.comment {
-  color: var(--comment);
+/* ---------- superficies ---------- */
+
+.card {
+  background: var(--panel);
+  border: var(--border) solid var(--line);
+  border-radius: var(--radius);
 }
-.ok {
-  color: var(--diag-ok);
+
+/* ---------- botones ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+  border: var(--border) solid var(--line);
+  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    box-shadow 0.2s,
+    filter 0.15s,
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.warn {
-  color: var(--diag-warn);
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover {
+    background: var(--hover);
+    border-color: var(--line-strong);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.6);
+  }
 }
-.err {
-  color: var(--diag-error);
+/* Al apretar se hunde rapido; al soltar vuelve con la transicion de arriba. */
+.btn:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 0.06s;
+  box-shadow: none;
 }
-.mono-key {
-  color: var(--todo);
+.btn.primary {
+  background: var(--primary-bg);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+.btn.primary:hover {
+  filter: brightness(1.08);
+  background: var(--primary-bg);
+}
+.btn.danger {
+  color: var(--danger);
+}
+.btn.danger.solid {
+  background: var(--danger);
+  color: var(--accent-ink);
+  border-color: transparent;
+}
+.btn.ghost {
+  background: none;
+  border-color: transparent;
+}
+.btn.sm {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+.btn:disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-2);
+  transition: background 0.15s, color 0.15s, transform 0.12s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.icon-btn:active {
+  transform: scale(0.9);
+}
+.icon-btn.on {
+  color: var(--accent-ink);
+  background: var(--accent);
+}
+
+/* ---------- etiquetas ---------- */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 550;
+  background: var(--panel-2);
+  color: var(--text-2);
+  border: var(--border) solid var(--line);
+  white-space: nowrap;
+}
+.chip.ok {
+  color: var(--ok);
+}
+.chip.warn {
+  color: var(--warn);
+}
+.chip.bad {
+  color: var(--danger);
+}
+
+/* ---------- texto y layout ---------- */
+
+.muted {
+  color: var(--text-2);
+}
+.faint {
+  color: var(--text-3);
+}
+.grow {
+  flex: 1;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.section-title {
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-3);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--text-2);
+}
+.hint {
+  font-weight: 400;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

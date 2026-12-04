@@ -1,75 +1,55 @@
-/* El unico tema: el colorscheme por defecto de Neovim 0.10+ (fondo oscuro). Los valores
-   son los de `:h NvimDarkGrey2` y compañia. Los componentes solo usan estas variables. */
+/*
+  El theme Neovim de Ethereon (apps/desktop/src/styles/themes.css de ese repo): negro casi
+  puro, grises y un solo blanco para lo importante. Bordes finos, poco radio, todo en
+  JetBrains Mono. Es el unico theme: los componentes no tienen colores fijos, solo estas
+  variables.
+
+  --bg / --panel / --panel-2   superficies, de mas atras a mas adelante
+  --line / --line-strong       bordes
+  --text / --text-2 / --text-3 texto principal, secundario, apagado
+  --accent / --accent-ink      lo importante (boton principal) y el texto encima
+  --them / --me                quien habla en la transcripcion
+
+  Opacidad (Settings → Window): lib/state.svelte.ts escribe --alpha; el fondo de la ventana
+  la usa y el texto no. Lo que flota (Settings) usa --float, casi opaco.
+*/
 
 :root {
-  /* Paleta de Neovim, en RGB sin alfa para poder bajar la opacidad del fondo. */
-  --nvim-dark-grey1: 7 8 13; /* #07080d */
-  --nvim-dark-grey2: 20 22 27; /* #14161b  Normal */
-  --nvim-dark-grey3: 44 46 51; /* #2c2e33  CursorLine, Pmenu */
-  --nvim-dark-grey4: 79 82 88; /* #4f5258  LineNr, Visual */
-  --nvim-light-grey1: #eef1f8;
-  --nvim-light-grey2: #e0e2ea; /* Normal fg */
-  --nvim-light-grey3: #c4c6cd; /* StatusLine bg */
-  --nvim-light-grey4: #9b9ea4; /* Comment */
-  --nvim-light-blue: #a6dbff;
-  --nvim-light-cyan: #8cf8f7;
-  --nvim-light-green: #b3f6c0;
-  --nvim-light-magenta: #ffcaff;
-  --nvim-light-red: #ffc0b9;
-  --nvim-light-yellow: #fce094;
-  --nvim-dark-blue: #004c73;
-  --nvim-dark-green: #005523;
-  --nvim-dark-red: #590008;
-  --nvim-dark-yellow: #6b5300;
-
-  /* Roles (nombres de grupos de resaltado de Neovim). */
-  --alpha: 0.94; /* la pone lib/state.svelte.ts con la opacidad de Settings */
-  --normal-bg: rgb(var(--nvim-dark-grey2) / var(--alpha));
-  --float-bg: rgb(var(--nvim-dark-grey1) / max(var(--alpha), 0.96));
-  --cursorline: rgb(var(--nvim-dark-grey3));
-  --visual: rgb(var(--nvim-dark-grey4));
-  --fg: var(--nvim-light-grey2);
-  --fg-strong: var(--nvim-light-grey1);
-  --comment: var(--nvim-light-grey4);
-  --linenr: rgb(var(--nvim-dark-grey4));
-  --separator: rgb(var(--nvim-dark-grey4));
-  --statusline-bg: var(--nvim-light-grey3);
-  --statusline-fg: rgb(var(--nvim-dark-grey2));
-  --statusline-nc-bg: rgb(var(--nvim-dark-grey3));
-  --title: var(--nvim-light-grey1);
-
-  --string: var(--nvim-light-green);
-  --function: var(--nvim-light-cyan);
-  --identifier: var(--nvim-light-blue);
-  --constant: var(--nvim-light-grey2);
-  --special: var(--nvim-light-cyan);
-  --todo: var(--nvim-light-yellow);
-
-  --diag-error: var(--nvim-light-red);
-  --diag-warn: var(--nvim-light-yellow);
-  --diag-ok: var(--nvim-light-green);
-  --diag-info: var(--nvim-light-cyan);
-  --diag-hint: var(--nvim-light-blue);
-
-  /* Quien habla, como signos en la columna de la izquierda. */
-  --them: var(--nvim-light-cyan);
-  --me: var(--nvim-light-green);
-
-  /* Modos de la statusline. */
-  --mode-normal: var(--nvim-light-blue);
-  --mode-insert: var(--nvim-light-green);
-  --mode-command: var(--nvim-light-yellow);
-  --mode-ink: rgb(var(--nvim-dark-grey2));
-
+  color-scheme: dark;
+  --alpha: 0.94;
+  --bg-rgb: 12 12 12;
+  --bg: rgb(var(--bg-rgb) / var(--alpha));
+  --bg-solid: rgb(var(--bg-rgb));
+  --float: rgb(var(--bg-rgb) / max(var(--alpha), 0.97));
+  --panel: #131313;
+  --panel-2: #1b1b1b;
+  --hover: rgba(255, 255, 255, 0.05);
+  --line: #262626;
+  --line-strong: #3a3a3a;
+  --border: 1px;
+  --text: #d4d4d4;
+  --text-2: #9a9a9a;
+  --text-3: #626262;
+  --accent: #d0d0d0;
+  --accent-ink: #0c0c0c;
+  --primary-bg: #d0d0d0;
+  --danger: #e06c75;
+  --warn: #d9bc6e;
+  --ok: #98c379;
+  --info: #7aa2c8;
+  --them: #5fb3c6;
+  --me: #98c379;
+  --radius: 6px;
+  --radius-sm: 4px;
+  --pop-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
   --font: "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace;
-  --font-size: 13px;
-  --line: 1.45;
+  --mono: var(--font);
 }
 
 /* "Reducir transparencia" de Windows: fondo opaco aunque la opacidad este mas baja. */
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --normal-bg: rgb(var(--nvim-dark-grey2));
-    --float-bg: rgb(var(--nvim-dark-grey1));
+    --bg: rgb(var(--bg-rgb));
+    --float: rgb(var(--bg-rgb));
   }
 }

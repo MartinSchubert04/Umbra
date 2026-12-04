@@ -1,17 +1,15 @@
-<!-- Settings en una flotante con pestañas: Audio, Engine, Claude, Overlay. Cada cambio se
-     guarda al momento (no hay boton Save, salvo la key que se prueba contra Deepgram). -->
+<!-- Settings: un panel encima de todo, con secciones que se abren y cierran (como en
+     Ethereon). Cada cambio se guarda al momento; la key de Deepgram se prueba antes. -->
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import { listen } from "@tauri-apps/api/event";
-  import Float from "./Float.svelte";
-  import Check from "./Check.svelte";
-  import { api, errText, type AppAudio, type McpInfo, type ModelInfo } from "../lib/api";
-  import { ui, saveSettings, say } from "../lib/state.svelte";
-
-  const TABS = ["audio", "engine", "claude", "overlay"] as const;
-  type Tab = (typeof TABS)[number];
-  let tab = $state<Tab>("audio");
-  let tabEls: HTMLButtonElement[] = $state([]);
+  import { getVersion } from "@tauri-apps/api/app";
+  import { AppWindow, AudioLines, Bot, Captions, Check, Copy, Download, Keyboard, Power, RefreshCw, X } from "@lucide/svelte";
+  import Section from "./Section.svelte";
+  import Switch from "./Switch.svelte";
+  import Seg from "./Seg.svelte";
+  import { api, errText, type AppAudio, type McpInfo, type ModelInfo, type Settings } from "../lib/api";
+  import { run, saveSettings, ui } from "../lib/state.svelte";
 
   let apps = $state<AppAudio[]>([]);
   let models = $state<ModelInfo[]>([]);
@@ -19,8 +17,29 @@
   let mcp = $state<McpInfo | null>(null);
   let key = $state("");
   let keyMsg = $state("");
+  let keyErr = $state(false);
   let keyBusy = $state(false);
   let exe = $state("");
+  let version = $state("");
+  let copied = $state("");
+
+  type Opt<K extends keyof Settings> = { value: Settings[K]; label: string }[];
+  const TRIGGERS: Opt<"trigger"> = [
+    { value: "auto", label: "Automatically" },
+    { value: "manual", label: "Only when I ask" },
+  ];
+  const ENGINES: Opt<"engine"> = [
+    { value: "deepgram", label: "Deepgram" },
+    { value: "whisper", label: "Whisper" },
+  ];
+  const LANGUAGES: Opt<"language"> = [
+    { value: "multi", label: "Spanish + English" },
+    { value: "es", label: "Spanish" },
+    { value: "en", label: "English" },
+  ];
+
+  /** "ctrl+shift+space" → "Ctrl+Shift+Space". */
+  const pretty = (k: string) => k.split("+").map((p) => p[0].toUpperCase() + p.slice(1)).join("+");
 
   const s = $derived(ui.settings!);
   const sourceExe = $derived(s.source.kind === "process" ? s.source.exe : "");
@@ -33,9 +52,10 @@
     loadApps();
     api.models().then((m) => (models = m));
     api.mcpInfo().then((m) => (mcp = m));
+    getVersion().then((v) => (version = v));
     const un = listen<{ name: string; pct?: number; done?: boolean; error?: string }>("model", async (e) => {
       const p = e.payload;
-      progress[p.name] = p.error ? `error: ${p.error}` : (p.pct ?? 0);
+      progress[p.name] = p.error ? `Error: ${p.error}` : (p.pct ?? 0);
       if (p.done) {
         delete progress[p.name];
         models = await api.models();
@@ -44,208 +64,344 @@
     return () => un.then((f) => f());
   });
 
-  // Flechas entre pestañas (rol tablist), con el foco en la nueva.
-  async function tabKey(e: KeyboardEvent) {
-    const i = TABS.indexOf(tab);
-    const n = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!n) return;
-    e.preventDefault();
-    tab = TABS[(i + n + TABS.length) % TABS.length];
-    await tick();
-    tabEls[TABS.indexOf(tab)]?.focus();
-  }
-
-  async function saveKey() {
+  async function saveKey(value: string) {
     keyBusy = true;
-    keyMsg = "checking…";
+    keyErr = false;
+    keyMsg = "Checking with Deepgram…";
     try {
-      ui.hasKey = await api.deepgramKeySet(key);
-      keyMsg = ui.hasKey ? "saved (encrypted for this Windows user)" : "removed";
+      ui.hasKey = await api.deepgramKeySet(value);
+      keyMsg = ui.hasKey ? "Saved, encrypted for this Windows user." : "Removed.";
       key = "";
     } catch (e) {
-      keyMsg = `E: ${errText(e)}`;
+      keyErr = true;
+      keyMsg = errText(e);
     } finally {
       keyBusy = false;
     }
   }
 
-  async function copy(text: string) {
+  async function copy(id: string, text: string) {
     await api.copy(text);
-    say("copied to clipboard");
+    copied = id;
+    setTimeout(() => copied === id && (copied = ""), 1500);
   }
+
+  function useExe() {
+    const v = exe.trim().toLowerCase();
+    if (!v) return;
+    saveSettings({ source: { kind: "process", exe: v.endsWith(".exe") ? v : `${v}.exe` } });
+    exe = "";
+  }
+
+  const sourceSummary = $derived(sourceExe || "Whole system");
+  const engineSummary = $derived(s.engine === "whisper" ? `Whisper ${s.whisper_model}, on this PC` : `Deepgram${ui.hasKey ? "" : ", key missing"}`);
 </script>
 
-<Float title="settings">
-  <div class="tabs" role="tablist" aria-label="Settings sections" tabindex="-1" onkeydown={tabKey}>
-    {#each TABS as t, i (t)}
-      <button
-        bind:this={tabEls[i]}
-        role="tab"
-        id={`tab-${t}`}
-        aria-selected={tab === t}
-        aria-controls={`panel-${t}`}
-        tabindex={tab === t ? 0 : -1}
-        class:active={tab === t}
-        onclick={() => (tab = t)}>{t}</button
-      >
-    {/each}
-  </div>
+<div class="settings" role="dialog" aria-label="Settings">
+  <header class="top" data-tauri-drag-region>
+    <h2 data-tauri-drag-region>Settings</h2>
+    <span class="grow" data-tauri-drag-region></span>
+    <button class="icon-btn" onclick={() => (ui.settings_open = false)} title="Close (Esc)" aria-label="Close settings"><X size={16} /></button>
+  </header>
 
-  <div class="panel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-    {#if tab === "audio"}
-      <h4>listen to <span class="comment">(the other people in the call)</span></h4>
-      <Check radio checked={s.source.kind === "system"} label="Whole system" hint="everything that plays on this PC" onchange={() => saveSettings({ source: { kind: "system" } })} />
-      {#each apps as a (a.exe)}
-        <Check
-          radio
-          checked={sourceExe === a.exe}
-          label={a.exe}
-          hint={`${a.hint ?? ""}${a.active ? " · playing now" : ""}`}
-          onchange={() => saveSettings({ source: { kind: "process", exe: a.exe } })}
-        />
-      {/each}
-      {#if sourceExe && !apps.some((a) => a.exe === sourceExe)}
-        <Check radio checked label={sourceExe} hint="not running" onchange={() => {}} />
-      {/if}
-      <div class="row">
-        <input type="text" placeholder="other app: name.exe" bind:value={exe} spellcheck="false" aria-label="Other app executable" />
-        <button class="btn" disabled={!exe.trim()} onclick={() => { saveSettings({ source: { kind: "process", exe: exe.trim().toLowerCase() } }); exe = ""; }}>use</button>
-        <button class="btn" onclick={loadApps}>refresh</button>
+  <div class="scroll">
+    <Section id="audio" title="Audio" summary={`${sourceSummary}${s.mic ? " + your mic" : ""}`} icon={AudioLines}>
+      <div class="field">
+        Listen to
+        <div class="list" role="radiogroup" aria-label="What to listen to">
+          <button class="opt" role="radio" aria-checked={s.source.kind === "system"} onclick={() => saveSettings({ source: { kind: "system" } })}>
+            <span class="radio"></span>
+            <span class="txt"><span>Whole system</span><span class="hint">Everything that plays on this PC</span></span>
+          </button>
+          {#each apps as a (a.exe)}
+            <button class="opt" role="radio" aria-checked={sourceExe === a.exe} onclick={() => saveSettings({ source: { kind: "process", exe: a.exe } })}>
+              <span class="radio"></span>
+              <span class="txt">
+                <span>{a.hint ?? a.exe}</span>
+                <span class="hint">{a.exe}{a.active ? " · playing now" : ""}</span>
+              </span>
+              {#if a.active}<span class="live" title="Playing now"></span>{/if}
+            </button>
+          {/each}
+          {#if sourceExe && !apps.some((a) => a.exe === sourceExe)}
+            <button class="opt" role="radio" aria-checked="true">
+              <span class="radio"></span>
+              <span class="txt"><span>{sourceExe}</span><span class="hint">Not running right now</span></span>
+            </button>
+          {/if}
+        </div>
+        <div class="row">
+          <input placeholder="Other app, e.g. slack.exe" bind:value={exe} spellcheck="false" aria-label="Other app executable" onkeydown={(e) => e.key === "Enter" && useExe()} />
+          <button class="btn" disabled={!exe.trim()} onclick={useExe}>Use</button>
+          <button class="icon-btn" onclick={loadApps} title="Refresh the list" aria-label="Refresh the list"><RefreshCw size={14} /></button>
+        </div>
+        <span class="hint">One app keeps notifications and music out. A browser is captured with all its tabs.</span>
       </div>
-      <p class="comment">Capturing one app keeps notifications and music out. Browsers capture all their tabs.</p>
 
-      <h4>you</h4>
-      <Check checked={s.mic} label="Transcribe my microphone too" hint="gives Claude both sides" onchange={(v) => saveSettings({ mic: v })} />
+      <Switch checked={s.mic} onchange={(v) => saveSettings({ mic: v })}>
+        <span class="txt"><span>Transcribe my microphone too</span><span class="hint">Claude gets both sides of the conversation</span></span>
+      </Switch>
 
-      <h4>send questions to Claude</h4>
-      <Check radio checked={s.trigger === "auto"} label="Automatically" hint="every question someone asks" onchange={() => saveSettings({ trigger: "auto" })} />
-      <Check radio checked={s.trigger === "manual"} label="Only when I ask" hint="Ctrl+Shift+Enter" onchange={() => saveSettings({ trigger: "manual" })} />
-    {:else if tab === "engine"}
-      <h4>transcription</h4>
-      <Check radio checked={s.engine === "deepgram"} label="Deepgram" hint="cloud, live partials, ~300 ms" onchange={() => saveSettings({ engine: "deepgram" })} />
-      <Check radio checked={s.engine === "whisper"} label="Whisper" hint="on this PC, nothing leaves it, ~1 s per sentence" onchange={() => saveSettings({ engine: "whisper" })} />
+      <div class="field">
+        Send questions to Claude
+        <Seg value={s.trigger} options={TRIGGERS} onchange={(v) => saveSettings({ trigger: v })} />
+        <span class="hint">{s.trigger === "auto" ? "Every question someone asks in the meeting." : "With Ask, or Ctrl+Shift+Enter from anywhere."}</span>
+      </div>
+    </Section>
 
-      <h4>language</h4>
-      <div class="inline">
-        {#each [["multi", "Spanish + English"], ["es", "Spanish"], ["en", "English"]] as [v, l] (v)}
-          <Check radio checked={s.language === v} label={l} onchange={() => saveSettings({ language: v as "multi" | "es" | "en" })} />
+    <Section id="engine" title="Transcription" summary={engineSummary} icon={Captions}>
+      <div class="field">
+        Engine
+        <Seg value={s.engine} options={ENGINES} onchange={(v) => saveSettings({ engine: v })} />
+        <span class="hint">{s.engine === "deepgram" ? "Cloud, live text while they speak, ~300 ms." : "On this PC, nothing leaves it, ~0.3 s per sentence with base."}</span>
+      </div>
+
+      <div class="field">
+        Language
+        <Seg value={s.language} options={LANGUAGES} onchange={(v) => saveSettings({ language: v })} />
+      </div>
+
+      {#if s.engine === "deepgram"}
+        <div class="field">
+          <span class="row">Deepgram API key <span class="chip" class:ok={ui.hasKey} class:warn={!ui.hasKey}>{ui.hasKey ? "Saved" : "Missing"}</span></span>
+          <div class="row">
+            <input type="password" placeholder={ui.hasKey ? "Saved. Paste a new one to replace it." : "Paste your key"} bind:value={key} spellcheck="false" aria-label="Deepgram API key" onkeydown={(e) => e.key === "Enter" && key.trim() && saveKey(key)} />
+            <button class="btn primary" disabled={keyBusy || !key.trim()} onclick={() => saveKey(key)}>Save</button>
+            {#if ui.hasKey}<button class="btn danger" disabled={keyBusy} onclick={() => saveKey("")}>Remove</button>{/if}
+          </div>
+          {#if keyMsg}<span class="hint" class:bad={keyErr}>{keyMsg}</span>{/if}
+          <span class="hint">Free credit at console.deepgram.com. Stored encrypted with Windows (DPAPI).</span>
+        </div>
+      {:else}
+        <div class="field">
+          Whisper model
+          <div class="list" role="radiogroup" aria-label="Whisper model">
+            {#each models as m (m.name)}
+              <div class="opt model" class:off={!m.downloaded}>
+                <button class="pick" role="radio" aria-checked={s.whisper_model === m.name} disabled={!m.downloaded} onclick={() => saveSettings({ whisper_model: m.name })}>
+                  <span class="radio"></span>
+                  <span class="txt"><span>{m.name}</span><span class="hint">{m.mb} MB · {m.note}</span></span>
+                </button>
+                {#if !m.downloaded}
+                  {#if progress[m.name] !== undefined}
+                    <span class="chip" class:bad={typeof progress[m.name] === "string"}>{typeof progress[m.name] === "number" ? `${progress[m.name]}%` : progress[m.name]}</span>
+                  {:else}
+                    <button class="btn sm" onclick={() => { progress[m.name] = 0; api.modelDownload(m.name); }}><Download size={12} /> Download</button>
+                  {/if}
+                {/if}
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/if}
+    </Section>
+
+    <Section id="claude" title="Claude Code" summary={ui.status.mcp === "ok" ? `MCP ready on port ${s.port}` : `MCP: ${ui.status.mcp}`} icon={Bot}>
+      {#if mcp}
+        <div class="field">
+          Fastest: questions are pushed to Claude
+          <span class="hint">1. Add Umbra to Claude Code once:</span>
+          <div class="cmd"><code>{mcp.channel_add}</code><button class="icon-btn" onclick={() => copy("add", mcp!.channel_add)} title="Copy" aria-label="Copy">{#if copied === "add"}<Check size={14} />{:else}<Copy size={14} />{/if}</button></div>
+          <span class="hint">2. Start Claude with the channel on:</span>
+          <div class="cmd"><code>{mcp.channel_run}</code><button class="icon-btn" onclick={() => copy("run", mcp!.channel_run)} title="Copy" aria-label="Copy">{#if copied === "run"}<Check size={14} />{:else}<Copy size={14} />{/if}</button></div>
+        </div>
+        <div class="field">
+          Or: plain MCP, Claude waits for questions in a loop
+          <div class="cmd"><code>{mcp.http_add}</code><button class="icon-btn" onclick={() => copy("http", mcp!.http_add)} title="Copy" aria-label="Copy">{#if copied === "http"}<Check size={14} />{:else}<Copy size={14} />{/if}</button></div>
+          <span class="hint">Then tell Claude: "{mcp.http_prompt}"</span>
+        </div>
+      {/if}
+    </Section>
+
+    <Section id="window" title="Window" summary={s.hide_from_capture ? "Hidden from screen sharing" : "Visible in screen sharing"} icon={AppWindow}>
+      <Switch checked={s.hide_from_capture} onchange={(v) => saveSettings({ hide_from_capture: v })}>
+        <span class="txt"><span>Hide from screen sharing and recordings</span><span class="hint">Meet, Teams, Zoom and OBS see through it</span></span>
+      </Switch>
+      <Switch checked={ui.clickThrough} onchange={(v) => run(() => api.clickThrough(v))}>
+        <span class="txt"><span>Click-through</span><span class="hint">Clicks go to the window behind. Ctrl+Shift+X turns it off.</span></span>
+      </Switch>
+      <Switch checked={s.tray} onchange={(v) => saveSettings({ tray: v })}>
+        <span class="txt"><span>Tray icon</span><span class="hint">Off: only the hotkeys open Umbra</span></span>
+      </Switch>
+      <div class="field">
+        <span class="row">Background opacity <span class="grow"></span><span class="faint">{s.opacity}%</span></span>
+        <input type="range" min="30" max="100" step="1" value={s.opacity} oninput={(e) => saveSettings({ opacity: Number(e.currentTarget.value) })} aria-label="Background opacity" />
+      </div>
+    </Section>
+
+    <Section id="keys" title="Shortcuts" summary="Work from any app" icon={Keyboard}>
+      <div class="keys">
+        {#each ui.hotkeys as h (h.keys)}
+          <span class="kbd" class:busy={ui.busyHotkeys.includes(h.keys)}>{pretty(h.keys)}</span>
+          <span class="muted">{h.action}{ui.busyHotkeys.includes(h.keys) ? " (taken by another app)" : ""}</span>
         {/each}
       </div>
+    </Section>
 
-      <h4>deepgram api key <span class={ui.hasKey ? "ok" : "warn"}>{ui.hasKey ? "stored" : "missing"}</span></h4>
-      <div class="row">
-        <input type="password" placeholder={ui.hasKey ? "Stored. Type to replace." : "paste the key"} bind:value={key} spellcheck="false" aria-label="Deepgram API key" />
-        <button class="btn" disabled={keyBusy || !key.trim()} onclick={saveKey}>save</button>
-        {#if ui.hasKey}<button class="btn danger" disabled={keyBusy} onclick={() => { key = ""; saveKey(); }}>remove</button>{/if}
-      </div>
-      {#if keyMsg}<p class:err={keyMsg.startsWith("E:")} class="comment">{keyMsg}</p>{/if}
-      <p class="comment">Free credit at console.deepgram.com. The key is encrypted with Windows (DPAPI).</p>
-
-      <h4>whisper model</h4>
-      {#each models as m (m.name)}
-        <div class="model">
-          <Check radio checked={s.whisper_model === m.name} disabled={!m.downloaded} label={m.name} hint={`${m.mb} MB · ${m.note}`} onchange={() => saveSettings({ whisper_model: m.name })} />
-          <span class="act">
-            {#if m.downloaded}<span class="ok">ready</span>
-            {:else if progress[m.name] !== undefined}<span class="warn">{typeof progress[m.name] === "number" ? `${progress[m.name]}%` : progress[m.name]}</span>
-            {:else}<button class="btn" onclick={() => { progress[m.name] = 0; api.modelDownload(m.name); }}>download</button>{/if}
-          </span>
-        </div>
-      {/each}
-    {:else if tab === "claude"}
-      <h4>fastest: channel <span class="comment">(questions are pushed to Claude)</span></h4>
-      {#if mcp}
-        <p class="comment">1. Add Umbra to Claude Code once:</p>
-        <div class="cmd"><code>{mcp.channel_add}</code><button class="btn" onclick={() => copy(mcp!.channel_add)}>copy</button></div>
-        <p class="comment">2. Start Claude with the channel on:</p>
-        <div class="cmd"><code>{mcp.channel_run}</code><button class="btn" onclick={() => copy(mcp!.channel_run)}>copy</button></div>
-
-        <h4>or: plain MCP <span class="comment">(Claude loops wait → answer)</span></h4>
-        <div class="cmd"><code>{mcp.http_add}</code><button class="btn" onclick={() => copy(mcp!.http_add)}>copy</button></div>
-        <p class="comment">Then tell Claude: "{mcp.http_prompt}"</p>
-        <p class="comment">MCP server: <span class={ui.status.mcp === "ok" ? "ok" : "err"}>{ui.status.mcp}</span> on 127.0.0.1:{s.port}</p>
-      {/if}
-    {:else}
-      <h4>stealth</h4>
-      <Check checked={s.hide_from_capture} label="Hide from screen sharing and recordings" hint="Meet, Teams, Zoom, OBS see through it" onchange={(v) => saveSettings({ hide_from_capture: v })} />
-      <Check checked={s.tray} label="Tray icon" hint="off: only the hotkeys open Umbra" onchange={(v) => saveSettings({ tray: v })} />
-      <Check checked={ui.clickThrough} label="Click-through" hint="Ctrl+Shift+X turns it off" onchange={(v) => api.clickThrough(v)} />
-      <h4>opacity <span class="comment">{s.opacity}%</span></h4>
-      <input class="range" type="range" min="30" max="100" step="1" value={s.opacity} oninput={(e) => saveSettings({ opacity: Number(e.currentTarget.value) })} aria-label="Background opacity" />
-      <h4>quit</h4>
-      <p class="comment">Closing hides the window; Umbra keeps listening. <button class="btn danger" onclick={() => api.quit()}>quit Umbra</button></p>
-    {/if}
+    <div class="bottom">
+      <span class="faint">Umbra {version}. Closing the window hides it; Umbra keeps listening.</span>
+      <button class="btn danger" onclick={() => api.quit()}><Power size={13} /> Quit</button>
+    </div>
   </div>
-</Float>
+</div>
 
 <style>
-  .tabs {
+  .settings {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
     display: flex;
-    gap: 2px;
-    border-bottom: 1px solid var(--separator);
-    margin-bottom: 6px;
+    flex-direction: column;
+    background: var(--bg-solid);
+    animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
-  .tabs button {
-    padding: 0 8px;
-    color: var(--comment);
-    border-bottom: 2px solid transparent;
-    margin-bottom: -1px;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
   }
-  .tabs button:hover {
-    color: var(--fg);
-  }
-  .tabs button.active {
-    color: var(--fg-strong);
-    border-bottom-color: var(--identifier);
-    font-weight: 700;
-  }
-  .tabs button:focus-visible {
-    outline: 1px solid var(--identifier);
-  }
-  h4 {
-    margin: 10px 0 2px;
-    font-size: inherit;
-    color: var(--function);
-    font-weight: 700;
-  }
-  h4:first-child {
-    margin-top: 2px;
-  }
-  p {
-    margin: 2px 0;
-  }
-  .row {
+  .top {
     display: flex;
-    gap: 4px;
     align-items: center;
-    margin: 4px 0;
+    height: 42px;
+    padding: 0 6px 0 14px;
+    flex: none;
   }
-  .inline {
+  h2 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 2px 8px 12px;
     display: flex;
-    flex-wrap: wrap;
-    gap: 0 12px;
-  }
-  .model {
-    display: grid;
-    grid-template-columns: 1fr max-content;
+    flex-direction: column;
     gap: 8px;
+    overscroll-behavior: contain;
+  }
+  /* Que las secciones abiertas empujen hacia abajo en vez de achicarse. */
+  .scroll > :global(*) {
+    flex: none;
+  }
+  .txt {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    text-align: left;
+    color: var(--text);
+    font-weight: 450;
+    font-size: 13px;
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    max-height: 210px;
+    overflow-y: auto;
+  }
+  .opt,
+  .pick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    text-align: left;
+  }
+  .opt + .opt {
+    border-top: var(--border) solid var(--line);
+  }
+  .opt.model {
+    padding: 0 10px 0 0;
+  }
+  .opt.model .pick {
+    flex: 1;
+  }
+  .pick:disabled {
+    cursor: default;
+  }
+  .off .txt > span:first-child {
+    color: var(--text-2);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    button.opt:hover,
+    .pick:not(:disabled):hover {
+      background: var(--hover);
+    }
+  }
+  .radio {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    border-radius: 50%;
+    border: var(--border) solid var(--line-strong);
+    transition: border-width 0.15s, border-color 0.15s;
+  }
+  [aria-checked="true"] > .radio {
+    border: 4px solid var(--accent);
+  }
+  .live {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--ok);
+    flex: none;
+    margin-left: auto;
   }
   .cmd {
     display: grid;
-    grid-template-columns: 1fr max-content;
-    gap: 6px;
+    grid-template-columns: 1fr auto;
     align-items: start;
-    background: var(--cursorline);
-    padding: 3px 4px 3px 7px;
-    margin: 2px 0 4px;
+    gap: 4px;
+    padding: 6px 4px 6px 10px;
+    background: var(--bg-solid);
+    border: var(--border) solid var(--line);
+    border-radius: var(--radius-sm);
   }
   .cmd code {
-    color: var(--string);
+    color: var(--text);
+    font-size: 11.5px;
+    font-weight: 400;
     word-break: break-all;
     user-select: text;
+    padding-top: 5px;
   }
-  .range {
-    width: 100%;
-    accent-color: var(--identifier);
+  .hint.bad {
+    color: var(--danger);
+  }
+  .keys {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 12px;
+    align-items: center;
+    font-size: 12px;
+  }
+  .kbd {
+    padding: 1px 6px;
+    border: var(--border) solid var(--line-strong);
+    border-bottom-width: 2px;
+    border-radius: var(--radius-sm);
+    background: var(--panel-2);
+    font-size: 11.5px;
+  }
+  .kbd.busy {
+    color: var(--danger);
+  }
+  .bottom {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 6px 0;
+    font-size: 11.5px;
+  }
+  .bottom .faint {
+    flex: 1;
   }
 </style>

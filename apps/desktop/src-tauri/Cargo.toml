@@ -1,6 +1,6 @@
 [package]
 name = "umbra"
-version = "0.2.0"
+version = "0.3.0"
 description = "Umbra: copiloto de reuniones invisible al compartir pantalla"
 edition = "2021"
 

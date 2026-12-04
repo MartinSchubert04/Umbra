@@ -5,85 +5,101 @@ Umbra's design system. Format: [awesome-design-md](https://github.com/VoltAgent/
 
 ## 1. Visual theme and atmosphere
 
-A Neovim window floating over the meeting: one buffer for Claude's answer, one for the transcript,
-a statusline and a command line. Nothing else. It has to be readable at a glance while talking,
-and it must not look like an app in case someone sees the screen.
+A normal, small app window with the look of Ethereon's **Neovim theme**: near-black, greys, one
+light accent for what matters, thin borders, little radius, everything in JetBrains Mono. It
+borrows the editor's *aesthetic*, not its behaviour: there are no modes, no `:` commands, no
+`j/k`. Everything is a button, a field or a switch, and the global `Ctrl+Shift` hotkeys work from
+any app.
 
-- **Density:** high, like an editor. One font size, no cards, no padding beyond what Neovim has.
-- **Voice:** literal and lowercase like Neovim's own messages ("listening", "not listening",
-  `E: add a Deepgram API key in Settings`).
-- **One theme.** Neovim 0.10's default colorscheme. No theme picker.
+It has to be readable at a glance while talking, so the answer gets the most room and the most
+contrast.
+
+- **Density:** compact but comfortable (Ethereon's spacing scaled down for a 460 px window).
+- **Voice:** literal sentence case ("Listen", "Waiting for Claude", "Hidden from screen sharing").
+- **One theme.** No theme picker.
 
 ## 2. Colors and roles
 
-All colors are variables in `apps/desktop/src/styles/theme.css`, named after Neovim's palette
-(`--nvim-dark-grey2`…) and mapped to highlight-group roles.
+All colors are variables in `apps/desktop/src/styles/theme.css`, copied from Ethereon's
+`[data-theme="neovim"]` block.
 
-| Variable | Neovim group | Use |
+| Variable | Value | Use |
 |---|---|---|
-| `--normal-bg` | Normal (`NvimDarkGrey2` with `--alpha`) | window background |
-| `--float-bg` | NormalFloat (`NvimDarkGrey1`) | floats (settings, help), code blocks |
-| `--fg`, `--fg-strong`, `--comment` | Normal, Title, Comment | text |
-| `--linenr`, `--separator`, `--cursorline` | LineNr, WinSeparator, CursorLine | buffer chrome |
-| `--statusline-bg/fg`, `--statusline-nc-bg` | StatusLine, StatusLineNC | statusline, winbars |
-| `--identifier`, `--function`, `--string`, `--todo` | Identifier, Function, String, Todo | accents |
-| `--diag-error/warn/ok/info` | Diagnostic* | states |
-| `--them`, `--me` | (cyan, green) | sign column per speaker |
-| `--mode-normal/insert/command` | (blue, green, yellow) | mode chip |
+| `--bg` | `#0c0c0c` with `--alpha` | window background (the opacity setting) |
+| `--bg-solid` | `#0c0c0c` | Settings panel, code blocks |
+| `--panel`, `--panel-2` | `#131313`, `#1b1b1b` | cards; fields, buttons, chips |
+| `--line`, `--line-strong` | `#262626`, `#3a3a3a` | borders |
+| `--text`, `--text-2`, `--text-3` | `#d4d4d4`, `#9a9a9a`, `#626262` | text, secondary, faint |
+| `--accent`, `--accent-ink` | `#d0d0d0`, `#0c0c0c` | primary button (Ask), selected radio, switch on |
+| `--danger`, `--warn`, `--ok` | `#e06c75`, `#d9bc6e`, `#98c379` | listening, problems, ready |
+| `--them`, `--me` | `#5fb3c6`, `#98c379` | speaker dot in the transcript |
 
-Opacity (Settings → overlay, 30–100 %) only changes `--alpha` on the background; text never fades.
+Opacity (Settings → Window, 30–100 %) only changes `--alpha` on the background; text never fades.
+With Windows' "reduce transparency" the background is opaque.
 
 ## 3. Typography
 
 JetBrains Mono Variable for everything, bundled (no network), 13 px, line height 1.45, ligatures
-off. Answers are 1 px bigger and brighter (`--fg-strong`): they are what gets read during the call.
-No other font, no icon font: glyphs are plain Unicode (`▎ ● ○ ◢ ▁▂▃▅▇`).
+off. Answers are 13.5 px with line height 1.55. Section labels are 11 px uppercase with +0.06em
+tracking (`.section-title`). Icons are Lucide (`@lucide/svelte`), 13–16 px, like Ethereon.
 
 ## 4. Components
 
-- **Answer pane:** winbar with the question (ellipsis), then the answer rendered by `lib/md.ts`
-  (paragraphs, bullets, `code`, **bold**, code blocks). `~` lines when empty, like an empty buffer.
-- **Transcript pane:** relative line numbers, `▎` sign in the speaker's color, partial sentence in
-  italic comment color. Double click a line to ask Claude about it.
-- **Statusline:** mode chip · REC (red, inverted) or idle · level meter · source · fill (errors in
-  italic) · click-through · engine · `claude 1.2s` latency · `mcp` (struck through if down) · resize
-  grip. The whole bar drags the window.
-- **Command line:** messages in NORMAL; `:` commands and `ask>` questions with history (↑ ↓).
-- **Float:** rounded 1 px border, title `╭─ name ─`, Esc / q / click outside closes.
-- **Check:** `[x]` / `(•)` drawn in text; the whole row is the hit area; focus outline on the row.
-- **Tabs (settings):** `role="tablist"`, ← → move between them, active one bold with a 2 px
-  underline in `--identifier` (not color alone).
-- **Buttons:** plain text in `--identifier`, inverted on hover. Destructive ones (`remove`, `quit`)
-  in `--diag-error` and always visible, never hover-only.
+- **Titlebar** (`Titlebar.svelte`): eclipse logo, "Umbra", an eye-off icon when hidden from
+  capture, the **Listen / Stop** button (red with a pulsing dot and a 5-bar level meter while
+  listening), then icon buttons: Settings, Click-through, Hide. Drag from any gap.
+- **Answer card** (`AnswerCard.svelte`): "ANSWER" label, a chip ("Waiting for Claude",
+  "Writing", or the latency), copy button; the question in two faint lines; the answer as light
+  markdown (bold brighter, inline code in a bordered pill, code blocks on `--bg-solid`).
+- **Transcript card** (`TranscriptCard.svelte`): count and Clear; each line is a colored dot +
+  text, with an **Ask** button that appears on hover or focus. Partials are faint italic.
+- **Footer** (`Footer.svelte`): the Ask field + primary button (empty asks about what was just
+  said), then status chips (source, engine, MCP) or the latest message, the update chip, and the
+  resize grip.
+- **Settings** (`Settings.svelte`): a panel over everything with Ethereon's collapsible
+  **Section** cards (icon, title, summary). Inside: radio lists, **Seg** (segmented control with a
+  sliding pill), **Switch**, fields with hints, copyable command boxes.
+- Buttons: `.btn` (lifts 1 px on hover, sinks on press), `.btn.primary`, `.btn.danger`,
+  `.btn.ghost`, `.btn.sm`, `.icon-btn` (`.on` = inverted). Chips: `.chip` (`.ok/.warn/.bad`).
 
 ## 5. Layout
 
-One frameless window, 460 × 560 by default (minimum 320 × 220), top right of the main monitor,
-always on top. Rows: answer (3fr) · separator · transcript (2fr) · statusline (20 px) · command
-line (20 px). Floats cover the window with an 8 px margin.
+```
+titlebar      42 px   logo · name · · · [● Listen] ⚙ ⇱ –
+answer card   3 fr
+transcript    2 fr
+footer        [ Ask Claude…            ] [↑ Ask]
+              chips · · · [Update x.y.z] ◢
+```
+
+Default 460 × 620, minimum 360 × 380, remembered position and size. 8 px gutters.
 
 ## 5b. Motion
 
-None, like Neovim. The only animated thing is the `claude...` dots while waiting.
+Ethereon's: buttons lift on hover and sink on press, the switch thumb springs, the Seg pill slides,
+Settings rises in 220 ms, the listening dot pulses. All off with `prefers-reduced-motion`.
 
 ## 6. Depth
 
-No shadows. Depth is the float background (`NvimDarkGrey1`) and its border.
+Flat: depth comes from surface steps (`--bg` → `--panel` → `--panel-2`) and borders, not shadows.
+Only button hover has a faint shadow.
 
 ## 7. Do's and don'ts
 
-- Do: states with color and text at once (`● REC`, `mcp` struck through, `E:` messages).
-- Do: every action reachable from the keyboard (keys, `:` commands, global hotkeys).
-- Don't: hardcoded colors in components; a new color is a new variable in `theme.css`.
-- Don't: anything that shows outside the window (notifications, taskbar, Alt+Tab).
+- Do keep every color in `theme.css`; components have none.
+- Do make every action a visible control; hotkeys are shortcuts, never the only way.
+- Do keep the window `content_protected` and out of the taskbar and Alt+Tab (see CLAUDE.md).
+- Don't bring back modal keys (`:`, `j/k`, NORMAL/INSERT): the look is Neovim, the use is normal.
+- Don't add notifications or sounds: the meeting would see or hear them.
 
 ## 8. Responsive behavior
 
-Down to 320 × 220: winbars and statusline truncate with ellipsis; the source and engine segments
-stay; the problem text goes first.
+The cards share the height 3:2 and scroll inside. At the minimum width the status chips shrink and
+the latest message ellipsizes. Hover-only affordances (Ask on a line) are always visible on touch.
 
 ## 9. Agent guide
 
-Before changing the interface: read this file and `styles/theme.css`. `npm run check` with no
-warnings. Test with "Hide from screen sharing" off if you need a screenshot: with it on, captures
-show what is behind the window.
+Before changing the UI, read this file and Ethereon's `apps/desktop/src/styles/base.css`: the
+shared pieces (`.btn`, `.chip`, `.card`, `Switch`, `Seg`, `Section`) are copies of Ethereon's and
+should stay in step with them. Check it with `npm run check` and look at the window (opened with
+`UMBRA_DATA_DIR` pointing to a test folder and `hide_from_capture: false`, so a screenshot sees it).

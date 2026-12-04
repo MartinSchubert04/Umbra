@@ -1,6 +1,6 @@
 //! Prueba de punta a punta sin interfaz: escucha el audio del sistema con Whisper local y
 //! muestra lo que transcribe y las preguntas que detecta.
-//! `cargo run -p umbra-core --example transcribe <carpeta de datos> [segundos] [programa.exe]`
+//! `cargo run -p umbra-core --example transcribe <carpeta de datos> [segundos] [programa.exe | system] [modelo]`
 use std::sync::Arc;
 
 struct Print;
@@ -23,8 +23,8 @@ async fn main() {
     let hub = umbra_core::Hub::new(&dir, Arc::new(Print), tokio::runtime::Handle::current());
     hub.update_settings(|s| {
         s.engine = umbra_core::config::Engine::Whisper;
-        s.whisper_model = "tiny".into();
-        if let Some(exe) = std::env::args().nth(3) {
+        s.whisper_model = std::env::args().nth(4).unwrap_or_else(|| "tiny".into());
+        if let Some(exe) = std::env::args().nth(3).filter(|e| e != "system") {
             s.source = umbra_core::config::Source::Process { exe };
         }
     })

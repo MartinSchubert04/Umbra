@@ -21,7 +21,7 @@ npm run dev           # the app with live reload
 npm run check         # svelte-check
 cargo test            # core tests
 cargo run -p umbra-core --example listen [app.exe]   # capture test without UI
-cargo run -p umbra-core --release --example transcribe <dir> [secs] [app.exe]   # Whisper end to end
+cargo run -p umbra-core --release --example transcribe <dir> [secs] [app.exe|system] [model]   # Whisper end to end
 cargo run -p umbra-core --release --example wav <dir> <model> <lang> a.wav ...    # Whisper on WAV files, timed
 cargo run -p umbra-core --release --example sim <dir> <port>   # MCP without audio: "them: ..." lines on stdin
 ```
@@ -81,7 +81,8 @@ apps/desktop/src/         UI: components/, lib/ (state, api, commands, md), styl
   `WS_EX_TOOLWINDOW`, no taskbar button); a new window that skips it is a bug. Nothing shows
   notifications.
 - **Tauri commands are thin.** The logic goes in `umbra-core`.
-- **One theme: Neovim's default colorscheme.** Colors only in `src/styles/theme.css`; components
+- **One theme: Ethereon's Neovim theme**, as a look only: the app is a normal app (buttons,
+  fields, switches), no modal keys. Colors only in `src/styles/theme.css`; components
   have no hardcoded colors. See `DESIGN.md`.
 - Docs in English; code comments in Spanish; interface text in English, literal.
 - **Updates** (`updater.rs`, like Ethereon): every 5 minutes it checks `latest.json` of the latest
