@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Umbra: un eclipse. Disco oscuro con la corona en el celeste de Neovim. -->
+  <rect width="512" height="512" rx="112" fill="#14161b"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#a6dbff" stroke-width="26" opacity="0.35"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#a6dbff" stroke-width="10"/>
+  <circle cx="286" cy="236" r="146" fill="#14161b"/>
+  <circle cx="286" cy="236" r="146" fill="none" stroke="#2c2e33" stroke-width="4"/>
+</svg>

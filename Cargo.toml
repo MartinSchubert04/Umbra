@@ -1,0 +1,17 @@
+# Workspace: el nucleo (audio, transcripcion, MCP; sin interfaz) y la app de escritorio.
+[workspace]
+resolver = "2"
+members = ["crates/umbra-core", "apps/desktop/src-tauri"]
+
+[profile.release]
+# Binario chico y rapido: queda corriendo de fondo durante toda la reunion.
+codegen-units = 16
+lto = "thin"
+opt-level = 3
+panic = "abort"
+strip = true
+
+# En desarrollo, whisper.cpp y el remuestreo optimizados: sin esto transcribir en local
+# con `npm run dev` tarda varias veces mas que en el instalador.
+[profile.dev.package.whisper-rs-sys]
+opt-level = 3

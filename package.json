@@ -1,0 +1,12 @@
+{
+  "name": "umbra",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev": "npm run tauri -w @umbra/desktop -- dev",
+    "build": "npm run tauri -w @umbra/desktop -- build",
+    "check": "npm run check --workspaces --if-present",
+    "tauri": "npm run tauri -w @umbra/desktop --"
+  }
+}

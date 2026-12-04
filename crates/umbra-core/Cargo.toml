@@ -1,0 +1,30 @@
+[package]
+name = "umbra-core"
+version = "0.1.0"
+edition = "2021"
+description = "Nucleo de Umbra: captura de audio, transcripcion, deteccion de preguntas y servidor MCP. Sin interfaz."
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+log = "0.4"
+tokio = { version = "1", features = ["net", "io-util", "sync", "time", "macros", "rt-multi-thread"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+futures-util = { version = "0.3", default-features = false, features = ["alloc", "sink", "std"] }
+# Deepgram: websocket con rustls + ring (compila en Windows sin NASM, como Ethereon).
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+# Bajar los modelos de Whisper (una vez, de fondo).
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+whisper-rs = "0.16"
+getrandom = "0.3"
+hex = "0.4"
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+wasapi = "0.28"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Com", "Win32_Media_Audio"] }
+
+[dev-dependencies]
+tempfile = "3"

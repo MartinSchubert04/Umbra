@@ -1,0 +1,117 @@
+name: Escritorio
+
+# - En cada push y PR que toque algo de escritorio: tests de Rust y chequeo de tipos.
+# - Al etiquetar vX.Y.Z: compila el instalador de Windows y lo publica en el Release.
+#
+#     git tag v0.2.0
+#     git push origin v0.2.0
+#
+# Los filtros de carpetas no aplican a los tags: un tag v* siempre compila.
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - 'apps/desktop/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/desktop.yml'
+      - '.github/scripts/release.sh'
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/desktop.yml'
+      - '.github/scripts/release.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # bindgen de whisper-rs-sys: el LLVM que ya trae windows-latest encuentra solo los
+  # headers de MSVC (en local, ver scripts/env.ps1).
+  LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Tests y build
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # Los tags solo pueden leer la cache de main: por eso main la deja con lo de release
+      # ya compilado (ver "Calentar cache") y el tag compila solo Umbra. whisper.cpp (cmake)
+      # queda adentro de target/: es lo que mas tarda y se compila una sola vez.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - run: npm ci
+
+      # En los tags no se repiten: ya corrieron con el push a main.
+      - name: Chequeo de tipos
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        run: npm run check -w @umbra/desktop
+
+      - name: Tests de Rust
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        run: cargo test -p umbra-core -p umbra
+
+      - name: Calentar cache de release
+        if: github.ref == 'refs/heads/main'
+        working-directory: apps/desktop
+        run: npx tauri build --no-bundle
+
+      - name: Version desde el tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        id: version
+        shell: bash
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "El tag '$GITHUB_REF_NAME' no tiene la forma vMAYOR.MENOR.PARCHE" >&2
+            exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Instalador
+        if: steps.version.outputs.version
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          sed -i "s/^version = \".*\"/version = \"$V\"/" src-tauri/Cargo.toml
+          npx tauri build --config "{\"version\":\"$V\"}"
+
+      - name: Publicar el Release
+        if: steps.version.outputs.version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          SETUP=$(ls target/release/bundle/nsis/*-setup.exe)
+          cp "$SETUP" "Umbra-$V-setup.exe"
+          bash .github/scripts/release.sh "$V" "Umbra-$V-setup.exe"

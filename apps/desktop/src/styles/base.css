@@ -1,0 +1,107 @@
+/* Piezas comunes. Solo variables de theme.css: ningun color fijo aca. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--font);
+  font-size: var(--font-size);
+  line-height: var(--line);
+  font-variant-ligatures: none;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+#app {
+  height: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+input[type="text"],
+input[type="password"],
+textarea {
+  background: var(--cursorline);
+  border: 1px solid var(--separator);
+  border-radius: 0;
+  padding: 3px 7px;
+  outline: none;
+  width: 100%;
+}
+
+input:focus,
+textarea:focus {
+  border-color: var(--identifier);
+}
+
+::selection {
+  background: var(--visual);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--separator);
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Boton estilo Neovim: texto entre corchetes, inverso al pasar. */
+.btn {
+  padding: 0 5px;
+  color: var(--identifier);
+}
+.btn:hover:not(:disabled) {
+  background: var(--identifier);
+  color: var(--mode-ink);
+}
+.btn:disabled {
+  color: var(--comment);
+  cursor: default;
+}
+.btn.danger {
+  color: var(--diag-error);
+}
+.btn.danger:hover {
+  background: var(--diag-error);
+}
+
+.comment {
+  color: var(--comment);
+}
+.ok {
+  color: var(--diag-ok);
+}
+.warn {
+  color: var(--diag-warn);
+}
+.err {
+  color: var(--diag-error);
+}
+.mono-key {
+  color: var(--todo);
+}
