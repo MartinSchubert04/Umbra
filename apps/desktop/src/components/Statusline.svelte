@@ -2,7 +2,8 @@
      tambien para arrastrar la ventana; la esquina derecha la agranda. -->
 <script lang="ts">
   import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { ui, toggleListen } from "../lib/state.svelte";
+  import { ui, toggleListen, run } from "../lib/state.svelte";
+  import { api } from "../lib/api";
 
   const source = $derived(ui.settings?.source.kind === "process" ? ui.settings.source.exe : "system");
   const engine = $derived(ui.settings?.engine ?? "");
@@ -34,6 +35,9 @@
   <span class="fill" data-tauri-drag-region>
     {#if problem}<span class="problem">{problem}</span>{/if}
   </span>
+  {#if ui.update?.status === "ready"}
+    <button class="seg upd" onclick={() => run(() => api.updateNow())} title="Installs by itself when you stop listening. Click to install now (restarts Umbra).">update {ui.update.version}</button>
+  {/if}
   {#if ui.clickThrough}<span class="seg ct">click-through</span>{/if}
   <span class="seg" data-tauri-drag-region>{engine}</span>
   {#if latency}<span class="seg" title="From the question to Claude's first answer">claude {latency}</span>{/if}
@@ -96,6 +100,10 @@
   }
   .ct {
     background: var(--todo);
+  }
+  .upd {
+    color: var(--mode-ink);
+    background: var(--mode-insert);
   }
   .mcp.bad {
     text-decoration: line-through;

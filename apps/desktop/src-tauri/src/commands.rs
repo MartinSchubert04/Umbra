@@ -18,6 +18,7 @@ pub fn snapshot(st: State<AppState>) -> Value {
     v["click_through"] = json!(st.click_through.load(std::sync::atomic::Ordering::SeqCst));
     v["hotkeys"] = json!(hotkeys::KEYS.iter().map(|(k, d)| json!({ "keys": k, "action": d })).collect::<Vec<_>>());
     v["busy_hotkeys"] = json!(*st.busy_hotkeys.lock().unwrap());
+    v["update"] = json!(st.update.lock().unwrap().info);
     v
 }
 
@@ -90,7 +91,7 @@ pub fn model_download(app: AppHandle, name: String) {
 #[tauri::command]
 pub fn mcp_info(st: State<AppState>) -> Value {
     let s = st.hub.settings();
-    let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_else(|_| "umbra.exe".into());
+    let exe = st.channel_exe.display().to_string();
     json!({
         "channel_add": format!("claude mcp add umbra -- \"{exe}\" --channel"),
         "channel_run": "claude --dangerously-load-development-channels server:umbra",

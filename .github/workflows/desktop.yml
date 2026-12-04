@@ -1,7 +1,8 @@
-name: Escritorio
+name: Desktop
 
 # - En cada push y PR que toque algo de escritorio: tests de Rust y chequeo de tipos.
-# - Al etiquetar vX.Y.Z: compila el instalador de Windows y lo publica en el Release.
+# - Al etiquetar vX.Y.Z: compila el instalador de Windows y lo publica en el Release junto con
+#   latest.json (lo que consultan las apps instaladas para actualizarse solas).
 #
 #     git tag v0.2.0
 #     git push origin v0.2.0
@@ -47,7 +48,7 @@ env:
 
 jobs:
   build:
-    name: Tests y build
+    name: Tests and build
     runs-on: windows-latest
     timeout-minutes: 50
     steps:
@@ -71,20 +72,20 @@ jobs:
       - run: npm ci
 
       # En los tags no se repiten: ya corrieron con el push a main.
-      - name: Chequeo de tipos
+      - name: Type check
         if: "!startsWith(github.ref, 'refs/tags/')"
         run: npm run check -w @umbra/desktop
 
-      - name: Tests de Rust
+      - name: Rust tests
         if: "!startsWith(github.ref, 'refs/tags/')"
         run: cargo test -p umbra-core -p umbra
 
-      - name: Calentar cache de release
+      - name: Warm release cache
         if: github.ref == 'refs/heads/main'
         working-directory: apps/desktop
         run: npx tauri build --no-bundle
 
-      - name: Version desde el tag
+      - name: Version from tag
         if: startsWith(github.ref, 'refs/tags/v')
         id: version
         shell: bash
@@ -96,16 +97,25 @@ jobs:
           fi
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
-      - name: Instalador
+      - name: Installer
         if: steps.version.outputs.version
         shell: bash
         working-directory: apps/desktop
+        env:
+          # Clave privada de las actualizaciones (Settings > Secrets > Actions; la local esta en
+          # ~/.tauri/umbra.key). Sin ella el instalador sale igual, pero las apps instaladas no
+          # se actualizan solas a esta version.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           V="${{ steps.version.outputs.version }}"
           sed -i "s/^version = \".*\"/version = \"$V\"/" src-tauri/Cargo.toml
-          npx tauri build --config "{\"version\":\"$V\"}"
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then FIRMA=true; else FIRMA=false
+            echo "::warning::Falta el secret TAURI_SIGNING_PRIVATE_KEY: esta version no se ofrece como actualizacion automatica."
+          fi
+          npx tauri build --config "{\"version\":\"$V\",\"bundle\":{\"createUpdaterArtifacts\":$FIRMA}}"
 
-      - name: Publicar el Release
+      - name: Publish release
         if: steps.version.outputs.version
         shell: bash
         env:
@@ -114,4 +124,21 @@ jobs:
           V="${{ steps.version.outputs.version }}"
           SETUP=$(ls target/release/bundle/nsis/*-setup.exe)
           cp "$SETUP" "Umbra-$V-setup.exe"
-          bash .github/scripts/release.sh "$V" "Umbra-$V-setup.exe"
+          ARCHIVOS="Umbra-$V-setup.exe"
+
+          # latest.json: lo que consultan las apps instaladas para actualizarse solas.
+          if [ -f "$SETUP.sig" ]; then
+            URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/Umbra-$V-setup.exe"
+            node -e '
+              const fs = require("fs");
+              const [v, url, sig] = process.argv.slice(1);
+              fs.writeFileSync("latest.json", JSON.stringify({
+                version: v,
+                pub_date: new Date().toISOString(),
+                platforms: { "windows-x86_64": { url, signature: fs.readFileSync(sig, "utf8").trim() } },
+              }, null, 2));
+            ' "$V" "$URL" "$SETUP.sig"
+            ARCHIVOS="$ARCHIVOS latest.json"
+          fi
+
+          bash .github/scripts/release.sh "$V" $ARCHIVOS

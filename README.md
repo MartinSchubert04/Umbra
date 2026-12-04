@@ -1,6 +1,6 @@
 # Umbra
 
-[![Escritorio](https://github.com/MartinSchubert04/Umbra/actions/workflows/desktop.yml/badge.svg)](https://github.com/MartinSchubert04/Umbra/actions/workflows/desktop.yml)
+[![Desktop](https://github.com/MartinSchubert04/Umbra/actions/workflows/desktop.yml/badge.svg)](https://github.com/MartinSchubert04/Umbra/actions/workflows/desktop.yml)
 
 Invisible meeting copilot for Windows. Umbra listens to Google Meet, Teams, Zoom, Discord or any
 other app, transcribes the call live, spots the questions you get and hands them to Claude Code

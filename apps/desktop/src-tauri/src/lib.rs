@@ -4,6 +4,7 @@
 
 mod commands;
 mod hotkeys;
+mod updater;
 mod window;
 
 use std::path::PathBuf;
@@ -20,6 +21,9 @@ pub struct AppState {
     pub hub: Arc<Hub>,
     pub click_through: AtomicBool,
     pub busy_hotkeys: Mutex<Vec<String>>,
+    pub update: Mutex<updater::Pending>,
+    /// Lo que se registra en Claude Code para el canal (ver updater::channel_exe).
+    pub channel_exe: PathBuf,
 }
 
 /// Carpeta de datos (`%APPDATA%\app.umbra.desktop`, la misma que usa Tauri). Hace falta
@@ -105,6 +109,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| window::show(app)))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(hotkeys::plugin())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::snapshot,
             commands::settings_set,
@@ -120,13 +125,20 @@ pub fn run() {
             commands::window_hide,
             commands::click_through,
             commands::quit,
+            updater::update_now,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
             let rt = tauri::async_runtime::block_on(async { tokio::runtime::Handle::current() });
             let hub = Hub::new(&data_dir(), Arc::new(UiNotifier(handle.clone())), rt);
             let settings = hub.settings();
-            app.manage(AppState { hub: hub.clone(), click_through: AtomicBool::new(false), busy_hotkeys: Mutex::new(Vec::new()) });
+            app.manage(AppState {
+                hub: hub.clone(),
+                click_through: AtomicBool::new(false),
+                busy_hotkeys: Mutex::new(Vec::new()),
+                update: Mutex::new(updater::Pending::default()),
+                channel_exe: updater::channel_exe(),
+            });
 
             // MCP: si el puerto esta ocupado (otra copia, otro programa) se avisa en la barra.
             let h = hub.clone();
@@ -141,7 +153,11 @@ pub fn run() {
             set_tray_visible(&handle, settings.tray);
             *app.state::<AppState>().busy_hotkeys.lock().unwrap() = hotkeys::register(&handle);
             window::create(&handle)?;
-            window::show(&handle);
+            // Despues de actualizarse vuelve como estaba: si la ventana estaba escondida, sigue asi.
+            if updater::take_relaunch().is_none_or(|r| r.show) {
+                window::show(&handle);
+            }
+            updater::start(handle.clone());
             Ok(())
         })
         .build(tauri::generate_context!())

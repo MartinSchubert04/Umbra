@@ -61,6 +61,12 @@ export interface Snapshot {
   click_through: boolean;
   hotkeys: { keys: string; action: string }[];
   busy_hotkeys: string[];
+  update: UpdateInfo | null;
+}
+
+export interface UpdateInfo {
+  version: string;
+  status: "downloading" | "ready";
 }
 
 export interface AppAudio {
@@ -95,6 +101,7 @@ export const api = {
   models: () => invoke<ModelInfo[]>("models_list"),
   modelDownload: (name: string) => invoke<void>("model_download", { name }),
   mcpInfo: () => invoke<McpInfo>("mcp_info"),
+  updateNow: () => invoke<void>("update_now"),
   copy: (text: string) => invoke<void>("copy", { text }),
   hide: () => invoke<void>("window_hide"),
   clickThrough: (on: boolean) => invoke<void>("click_through", { on }),
