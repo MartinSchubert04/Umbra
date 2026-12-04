@@ -84,6 +84,11 @@ apps/desktop/src/         UI: components/, lib/ (state, api, commands, md), styl
 - **One theme: Neovim's default colorscheme.** Colors only in `src/styles/theme.css`; components
   have no hardcoded colors. See `DESIGN.md`.
 - Docs in English; code comments in Spanish; interface text in English, literal.
+- **Updates** (`updater.rs`, like Ethereon): every 5 minutes it checks `latest.json` of the latest
+  Release, downloads and verifies it, and installs it silently once Umbra isn't listening. CI signs
+  with the `TAURI_SIGNING_PRIVATE_KEY` secret (local copy `~/.tauri/umbra.key`); without it the
+  release has no `latest.json`. The channel bridge runs from a copy (`bridge\umbra-channel.exe` in
+  the data folder) because the installer kills every `umbra.exe`.
 - **whisper.cpp is built by `.cargo/config.toml`**: it forces `/O2` (cmake-rs drops it with MSVC
   and whisper ends up ~8x slower) and fixes the instruction set at AVX2 so the CI installer runs on
   any PC from 2015 on. Don't remove those lines.
