@@ -4475,7 +4475,7 @@ dependencies = [
 
 [[package]]
 name = "umbra"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "log",
  "serde",
@@ -4492,7 +4492,7 @@ dependencies = [
 
 [[package]]
 name = "umbra-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "axum",
  "base64 0.22.1",

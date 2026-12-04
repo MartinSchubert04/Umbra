@@ -65,3 +65,11 @@
   --font-size: 13px;
   --line: 1.45;
 }
+
+/* "Reducir transparencia" de Windows: fondo opaco aunque la opacidad este mas baja. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --normal-bg: rgb(var(--nvim-dark-grey2));
+    --float-bg: rgb(var(--nvim-dark-grey1));
+  }
+}

@@ -25,8 +25,10 @@
     cursor: pointer;
     padding: 0 2px;
   }
-  .check:hover {
-    background: var(--cursorline);
+  @media (hover: hover) and (pointer: fine) {
+    .check:hover {
+      background: var(--cursorline);
+    }
   }
   .check.disabled {
     cursor: default;

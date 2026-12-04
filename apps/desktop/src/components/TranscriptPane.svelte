@@ -88,8 +88,10 @@
     gap: 0 4px;
     align-items: start;
   }
-  .row:hover {
-    background: var(--cursorline);
+  @media (hover: hover) and (pointer: fine) {
+    .row:hover {
+      background: var(--cursorline);
+    }
   }
   .nr {
     color: var(--linenr);
