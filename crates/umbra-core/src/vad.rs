@@ -61,6 +61,15 @@ impl Vad {
         self.speaking
     }
 
+    /// Al cerrar el flujo: la frase en curso, si tiene voz suficiente (no se pierde lo que
+    /// se estaba diciendo al dejar de escuchar).
+    pub fn finish(&mut self) -> Option<Vec<f32>> {
+        let audio = std::mem::take(&mut self.buf);
+        let had = self.speaking && self.speech_frames >= MIN_SPEECH_FRAMES;
+        self.speaking = false;
+        had.then_some(audio)
+    }
+
     /// Procesa audio a 16 kHz mono, de cualquier largo. Devuelve el evento mas importante.
     pub fn push(&mut self, samples: &[f32]) -> Event {
         self.pending.extend_from_slice(samples);
@@ -138,6 +147,15 @@ mod tests {
         // Voz + silencio final + un poco de antes.
         assert!(audio.len() >= 800 * 16 && audio.len() <= 1_900 * 16);
         assert!(!v.speaking());
+    }
+
+    #[test]
+    fn finish_entrega_la_frase_en_curso() {
+        let mut v = Vad::default();
+        v.push(&tone(300, 0.0005));
+        v.push(&tone(900, 0.2));
+        assert!(v.finish().is_some_and(|a| a.len() >= 900 * 16));
+        assert!(v.finish().is_none());
     }
 
     #[test]

@@ -36,7 +36,7 @@
     {:else}
       <span class="q comment" data-tauri-drag-region>no question yet</span>
     {/if}
-    {#if waiting}<span class="wait">claude{".".repeat(dots)}</span>{:else if !ui.answer.done}<span class="wait">…</span>{/if}
+    {#if waiting}<span class="wait">claude{".".repeat(dots)}</span>{:else if ui.answer.text && !ui.answer.done}<span class="wait">…</span>{/if}
   </header>
   <div class="body" bind:this={el}>
     {#if ui.answer.text}

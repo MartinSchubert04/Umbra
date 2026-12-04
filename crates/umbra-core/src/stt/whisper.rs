@@ -37,33 +37,37 @@ pub fn spawn(model: Model, speaker: Speaker, language: String, mut rx: AudioRx, 
             let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(2, 8) as i32;
             let lang = if language == "multi" { "auto".to_string() } else { language };
             let mut vad = Vad::default();
+            let transcribe = |state: &mut whisper_rs::WhisperState, audio: &[f32]| {
+                let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+                p.set_language(Some(&lang));
+                p.set_n_threads(threads);
+                p.set_no_context(true);
+                p.set_no_timestamps(true);
+                p.set_suppress_blank(true);
+                p.set_print_special(false);
+                p.set_print_progress(false);
+                p.set_print_realtime(false);
+                p.set_print_timestamps(false);
+                let text = match state.full(p, audio) {
+                    Ok(()) => state.as_iter().filter_map(|s| s.to_str_lossy().ok().map(|t| t.into_owned())).collect::<Vec<_>>().join(" "),
+                    Err(e) => {
+                        let _ = ev.send(SttEvent::Status(speaker, format!("whisper: {e}")));
+                        String::new()
+                    }
+                };
+                let _ = ev.send(SttEvent::Final(speaker, clean(&text)));
+            };
             while let Some(chunk) = rx.blocking_recv() {
                 match vad.push(&chunk) {
                     Event::None => {}
                     Event::Start => {
                         let _ = ev.send(SttEvent::Partial(speaker, "…".into()));
                     }
-                    Event::End(audio) => {
-                        let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-                        p.set_language(Some(&lang));
-                        p.set_n_threads(threads);
-                        p.set_no_context(true);
-                        p.set_no_timestamps(true);
-                        p.set_suppress_blank(true);
-                        p.set_print_special(false);
-                        p.set_print_progress(false);
-                        p.set_print_realtime(false);
-                        p.set_print_timestamps(false);
-                        let text = match state.full(p, &audio) {
-                            Ok(()) => state.as_iter().filter_map(|s| s.to_str_lossy().ok().map(|t| t.into_owned())).collect::<Vec<_>>().join(" "),
-                            Err(e) => {
-                                let _ = ev.send(SttEvent::Status(speaker, format!("whisper: {e}")));
-                                String::new()
-                            }
-                        };
-                        let _ = ev.send(SttEvent::Final(speaker, clean(&text)));
-                    }
+                    Event::End(audio) => transcribe(&mut state, &audio),
                 }
+            }
+            if let Some(audio) = vad.finish() {
+                transcribe(&mut state, &audio);
             }
         })
         .expect("no se pudo crear el hilo de whisper");

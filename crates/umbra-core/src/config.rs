@@ -79,7 +79,7 @@ impl Default for Settings {
             trigger: Trigger::Auto,
             hide_from_capture: true,
             tray: true,
-            opacity: 88,
+            opacity: 94,
             port: DEFAULT_PORT,
             mcp_token: String::new(),
             deepgram_key: None,

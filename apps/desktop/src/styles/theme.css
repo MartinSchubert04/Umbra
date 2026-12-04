@@ -23,7 +23,7 @@
   --nvim-dark-yellow: #6b5300;
 
   /* Roles (nombres de grupos de resaltado de Neovim). */
-  --alpha: 0.88; /* la pone lib/state.svelte.ts con la opacidad de Settings */
+  --alpha: 0.94; /* la pone lib/state.svelte.ts con la opacidad de Settings */
   --normal-bg: rgb(var(--nvim-dark-grey2) / var(--alpha));
   --float-bg: rgb(var(--nvim-dark-grey1) / max(var(--alpha), 0.96));
   --cursorline: rgb(var(--nvim-dark-grey3));

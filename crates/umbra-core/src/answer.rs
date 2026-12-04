@@ -17,7 +17,7 @@ pub struct Ask {
     pub at_ms: u64,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct Answer {
     /// A que pregunta contesta (None si Claude escribio por su cuenta).
     pub ask_id: Option<u64>,
@@ -25,6 +25,13 @@ pub struct Answer {
     pub done: bool,
     /// Desde la pregunta hasta el primer pedazo de respuesta.
     pub latency_ms: Option<u64>,
+}
+
+// Sin respuesta todavia no hay nada en curso: `done` arranca en true.
+impl Default for Answer {
+    fn default() -> Self {
+        Answer { ask_id: None, text: String::new(), done: true, latency_ms: None }
+    }
 }
 
 impl Answer {

@@ -21,6 +21,7 @@ npm run dev           # the app with live reload
 npm run check         # svelte-check
 cargo test            # core tests
 cargo run -p umbra-core --example listen [app.exe]   # capture test without UI
+cargo run -p umbra-core --release --example transcribe <dir> [secs] [app.exe]   # Whisper end to end
 ```
 
 Before calling a change done: `cargo test` and `npm run check` with no errors or warnings.

@@ -1,6 +1,6 @@
 [package]
 name = "umbra-core"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Nucleo de Umbra: captura de audio, transcripcion, deteccion de preguntas y servidor MCP. Sin interfaz."
 
@@ -28,3 +28,4 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Security_Cr
 
 [dev-dependencies]
 tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
