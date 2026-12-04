@@ -1,11 +1,13 @@
 //! Whisper local (whisper.cpp). Cada lado corre en su hilo con su propio estado sobre el
 //! mismo modelo: corta las frases con `vad.rs`, avisa "…" mientras se habla y transcribe
 //! cada frase al terminar. Greedy y sin contexto: es lo mas rapido y evita que repita.
+//! "multi" es solo español o ingles (ver `run_multi`), y lo que Whisper marca como "no es
+//! habla" se descarta (ver `NO_SPEECH`).
 
 use std::path::Path;
 use std::sync::Arc;
 
-use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
+use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters, WhisperError, WhisperState};
 
 use super::{AudioRx, EventTx, SttEvent};
 use crate::vad::{Event, Vad};
@@ -35,39 +37,18 @@ pub fn spawn(model: Model, speaker: Speaker, language: String, mut rx: AudioRx, 
             };
             let _ = ev.send(SttEvent::Status(speaker, "connected".into()));
             let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(2, 8) as i32;
-            let lang = if language == "multi" { "auto".to_string() } else { language };
+            let multi = language == "multi";
+            let lang = if multi { "auto".to_string() } else { language };
             let mut vad = Vad::default();
             // La primera pasada reserva buffers y tarda varias veces mas: se hace con 1 s de
             // silencio al cargar, no con la primera frase de la reunion.
-            {
-                let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-                p.set_language(Some(&lang));
-                p.set_n_threads(threads);
-                p.set_single_segment(true);
-                p.set_audio_ctx(audio_ctx(crate::SAMPLE_RATE as usize));
-                p.set_print_progress(false);
-                let _ = state.full(p, &[0f32; crate::SAMPLE_RATE as usize]);
-            }
-            let transcribe = |state: &mut whisper_rs::WhisperState, audio: &[f32]| {
-                let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-                p.set_language(Some(&lang));
-                p.set_n_threads(threads);
-                p.set_no_context(true);
-                p.set_single_segment(true);
-                p.set_audio_ctx(audio_ctx(audio.len()));
-                p.set_no_timestamps(true);
-                p.set_suppress_blank(true);
-                p.set_print_special(false);
-                p.set_print_progress(false);
-                p.set_print_realtime(false);
-                p.set_print_timestamps(false);
-                let text = match state.full(p, audio) {
-                    Ok(()) => state.as_iter().filter_map(|s| s.to_str_lossy().ok().map(|t| t.into_owned())).collect::<Vec<_>>().join(" "),
-                    Err(e) => {
-                        let _ = ev.send(SttEvent::Status(speaker, format!("whisper: {e}")));
-                        String::new()
-                    }
-                };
+            let _ = run(&mut state, &[0f32; crate::SAMPLE_RATE as usize], &lang, threads);
+            let transcribe = |state: &mut WhisperState, audio: &[f32]| {
+                let text = if multi { run_multi(state, audio, threads) } else { run(state, audio, &lang, threads) };
+                let text = text.unwrap_or_else(|e| {
+                    let _ = ev.send(SttEvent::Status(speaker, format!("whisper: {e}")));
+                    String::new()
+                });
                 let _ = ev.send(SttEvent::Final(speaker, clean(&text)));
             };
             while let Some(chunk) = rx.blocking_recv() {
@@ -84,6 +65,54 @@ pub fn spawn(model: Model, speaker: Speaker, language: String, mut rx: AudioRx, 
             }
         })
         .expect("no se pudo crear el hilo de whisper");
+}
+
+/// Idiomas de "multi" (Spanish + English). Con "auto" Whisper elige entre sus 99 idiomas y,
+/// con frases cortas o ruido, a veces sale tamil, arabe o persa.
+const MULTI: [&str; 2] = ["es", "en"];
+
+/// Por encima de esta probabilidad de "no es habla" el segmento se descarta: es lo que
+/// Whisper escribe sobre ruido, musica o una respiracion.
+const NO_SPEECH: f32 = 0.6;
+
+/// Una pasada de Whisper sobre la frase, en `lang` ("auto" para que lo detecte). Greedy, sin
+/// contexto y en un solo segmento: lo mas rapido.
+fn run(state: &mut WhisperState, audio: &[f32], lang: &str, threads: i32) -> Result<String, WhisperError> {
+    let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+    p.set_language(Some(lang));
+    p.set_n_threads(threads);
+    p.set_no_context(true);
+    p.set_single_segment(true);
+    p.set_audio_ctx(audio_ctx(audio.len()));
+    p.set_no_timestamps(true);
+    p.set_suppress_blank(true);
+    p.set_print_special(false);
+    p.set_print_progress(false);
+    p.set_print_realtime(false);
+    p.set_print_timestamps(false);
+    state.full(p, audio)?;
+    Ok(state
+        .as_iter()
+        .filter(|s| s.no_speech_probability() <= NO_SPEECH)
+        .filter_map(|s| s.to_str_lossy().ok().map(|t| t.into_owned()))
+        .collect::<Vec<_>>()
+        .join(" "))
+}
+
+/// "multi": Whisper detecta solo el idioma; si no es español ni ingles, se vuelve a
+/// transcribir en el mas probable de los dos. Lo comun (acierta) cuesta una sola pasada.
+fn run_multi(state: &mut WhisperState, audio: &[f32], threads: i32) -> Result<String, WhisperError> {
+    let text = run(state, audio, "auto", threads)?;
+    let detected = state.full_lang_id_from_state();
+    let ids = MULTI.map(|l| whisper_rs::get_lang_id(l).unwrap_or(-1));
+    if ids.contains(&detected) {
+        return Ok(text);
+    }
+    state.pcm_to_mel(audio, threads as usize)?;
+    let (_, probs) = state.lang_detect(0, threads as usize)?;
+    let prob = |id: i32| probs.get(id as usize).copied().unwrap_or(0.0);
+    let best = if prob(ids[1]) > prob(ids[0]) { MULTI[1] } else { MULTI[0] };
+    run(state, audio, best, threads)
 }
 
 /// Lo que Whisper inventa sobre silencio o musica: etiquetas entre corchetes o parentesis y

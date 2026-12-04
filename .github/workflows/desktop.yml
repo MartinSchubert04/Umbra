@@ -72,6 +72,8 @@ jobs:
         with:
           key: ${{ hashFiles('.cargo/config.toml') }}
           workspaces: .
+          # Aunque falle un paso posterior (un control, publicar), lo compilado se guarda.
+          cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: npm ci
