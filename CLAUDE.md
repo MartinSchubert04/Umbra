@@ -22,7 +22,12 @@ npm run check         # svelte-check
 cargo test            # core tests
 cargo run -p umbra-core --example listen [app.exe]   # capture test without UI
 cargo run -p umbra-core --release --example transcribe <dir> [secs] [app.exe]   # Whisper end to end
+cargo run -p umbra-core --release --example wav <dir> <model> <lang> a.wav ...    # Whisper on WAV files, timed
+cargo run -p umbra-core --release --example sim <dir> <port>   # MCP without audio: "them: ..." lines on stdin
 ```
+
+Test audio silently: synthesize speech to a WAV file (System.Speech `SetOutputToWaveFile`) and feed
+it with the `wav` example; never play sound on the speakers.
 
 Before calling a change done: `cargo test` and `npm run check` with no errors or warnings.
 
@@ -79,6 +84,9 @@ apps/desktop/src/         UI: components/, lib/ (state, api, commands, md), styl
 - **One theme: Neovim's default colorscheme.** Colors only in `src/styles/theme.css`; components
   have no hardcoded colors. See `DESIGN.md`.
 - Docs in English; code comments in Spanish; interface text in English, literal.
+- **whisper.cpp is built by `.cargo/config.toml`**: it forces `/O2` (cmake-rs drops it with MSVC
+  and whisper ends up ~8x slower) and fixes the instruction set at AVX2 so the CI installer runs on
+  any PC from 2015 on. Don't remove those lines.
 - **whisper.cpp needs libclang.** `scripts/env.ps1` sets it (official LLVM if installed, else
   msys2's clang aimed at MSVC). CI uses the LLVM in `windows-latest`.
 - **Rust disk space** (as in Ethereon): `--release` only to publish or to test the installer;

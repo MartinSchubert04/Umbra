@@ -28,6 +28,17 @@ const ACCENTED: &[&str] = &[
     "cuántos", "cuántas", "por qué", "para qué", "en qué", "de qué", "con qué", "y qué", "y cómo",
 ];
 
+/// Las mismas sin tilde (Whisper y Deepgram a veces la pierden, junto con el "?") cuentan solo
+/// si la palabra que sigue, salteando pronombres, es un verbo en segunda persona o condicional
+/// y no va seguida de coma: "como escalarias esto" si, "como sabes, el deploy..." y "como te
+/// decia" no.
+const PLAIN: &[&str] = &[
+    "como", "que", "cual", "cuales", "donde", "quien", "quienes", "cuanto", "cuanta", "cuantos",
+    "cuantas",
+];
+const PRONOUNS: &[&str] = &["te", "se", "lo", "la", "le", "los", "las", "les", "me", "nos", "vos", "tu", "usted"];
+const SECOND_PERSON: &[&str] = &["rias", "ste", "as", "es", "is"];
+
 /// Menos palabras que esto no es una pregunta para contestar ("¿sí?", "what?").
 const MIN_WORDS: usize = 3;
 
@@ -40,7 +51,25 @@ pub fn is_question(text: &str) -> bool {
         return true;
     }
     let lower = text.trim_start_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
-    starts_with_word(&t, STARTS) || starts_with_word(&lower, ACCENTED)
+    starts_with_word(&t, STARTS) || starts_with_word(&lower, ACCENTED) || plain_question(&lower)
+}
+
+fn plain_question(lower: &str) -> bool {
+    let toks: Vec<&str> = lower.split_whitespace().collect();
+    let word = |i: usize| toks.get(i).map(|w| normalize(w)).unwrap_or_default();
+    let mut i = if PLAIN.contains(&word(0).as_str()) && !toks[0].ends_with(',') {
+        1
+    } else if matches!(word(0).as_str(), "por" | "para") && word(1) == "que" {
+        2
+    } else {
+        return false;
+    };
+    while PRONOUNS.contains(&word(i).as_str()) {
+        i += 1;
+    }
+    let Some(raw) = toks.get(i) else { return false };
+    let verb = word(i);
+    !raw.ends_with(',') && verb.chars().count() >= 3 && SECOND_PERSON.iter().any(|s| verb.ends_with(s))
 }
 
 /// `text` empieza con alguna de `words`, como palabra completa.
@@ -90,6 +119,11 @@ mod tests {
             "Can you walk me through your last project",
             "so how would you scale this?",
             "Cómo escalarías esto con más tráfico",
+            "Como escalarías este servicio si el tráfico se multiplica por 10.",
+            "Que harías si se cae la base de datos",
+            "Como lo resolverías en producción",
+            "Por que elegiste Postgres",
+            "Como estas manejando el estado global",
         ] {
             assert!(is_question(q), "{q}");
         }
@@ -106,6 +140,10 @@ mod tests {
             "Whatever works for the team is fine.",
             "Como te decía, el deploy salió bien.",
             "Que bueno que lo resolvieron rápido.",
+            "Como sabés, el deploy es mañana.",
+            "Como dijimos ayer, arrancamos el lunes.",
+            "Que buen trabajo hicieron todos.",
+            "Como ves, la latencia bajó bastante.",
         ] {
             assert!(!is_question(q), "{q}");
         }

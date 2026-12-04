@@ -1,0 +1,14 @@
+# whisper.cpp: whisper-rs-sys le pasa a cmake toda variable CMAKE_* y GGML_* del entorno.
+[env]
+# cmake-rs pisa los flags Release de CMake con los de cc, que con MSVC no traen /O2: sin
+# esto whisper.cpp se compila con /Od (sin optimizar) y cada frase tarda segundos.
+CMAKE_C_FLAGS_RELEASE = "/O2 /Ob2 /DNDEBUG"
+CMAKE_CXX_FLAGS_RELEASE = "/O2 /Ob2 /DNDEBUG"
+# Instrucciones fijas en x86-64-v3 (AVX2 + FMA + F16C, CPUs de 2015 en adelante): con
+# GGML_NATIVE el instalador de CI tomaria las del runner (puede tener AVX-512) y fallaria en
+# PCs sin ellas.
+GGML_NATIVE = "OFF"
+GGML_AVX = "ON"
+GGML_AVX2 = "ON"
+GGML_FMA = "ON"
+GGML_F16C = "ON"

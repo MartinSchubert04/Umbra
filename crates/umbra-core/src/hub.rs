@@ -304,6 +304,12 @@ impl Hub {
         });
     }
 
+    /// Mete un evento como si viniera de un motor de transcripcion. Para los ejemplos y
+    /// las pruebas sin audio (examples/sim.rs).
+    pub fn inject(&self, e: SttEvent) {
+        self.on_stt(e);
+    }
+
     pub(crate) fn on_stt(&self, e: SttEvent) {
         match e {
             SttEvent::Status(who, m) => {

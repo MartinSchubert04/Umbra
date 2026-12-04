@@ -37,11 +37,24 @@ pub fn spawn(model: Model, speaker: Speaker, language: String, mut rx: AudioRx, 
             let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).clamp(2, 8) as i32;
             let lang = if language == "multi" { "auto".to_string() } else { language };
             let mut vad = Vad::default();
+            // La primera pasada reserva buffers y tarda varias veces mas: se hace con 1 s de
+            // silencio al cargar, no con la primera frase de la reunion.
+            {
+                let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
+                p.set_language(Some(&lang));
+                p.set_n_threads(threads);
+                p.set_single_segment(true);
+                p.set_audio_ctx(audio_ctx(crate::SAMPLE_RATE as usize));
+                p.set_print_progress(false);
+                let _ = state.full(p, &[0f32; crate::SAMPLE_RATE as usize]);
+            }
             let transcribe = |state: &mut whisper_rs::WhisperState, audio: &[f32]| {
                 let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
                 p.set_language(Some(&lang));
                 p.set_n_threads(threads);
                 p.set_no_context(true);
+                p.set_single_segment(true);
+                p.set_audio_ctx(audio_ctx(audio.len()));
                 p.set_no_timestamps(true);
                 p.set_suppress_blank(true);
                 p.set_print_special(false);
@@ -81,6 +94,34 @@ const HALLUCINATIONS: &[&str] = &[
     "suscríbete al canal", "¡suscríbete!",
 ];
 
+/// Contexto del encoder a la medida de la frase. whisper.cpp siempre codifica 30 s (1500
+/// cuadros, 50 por segundo) aunque la frase dure 3; recortarlo al largo real con margen lo
+/// hace varias veces mas rapido. Margen de 2.5 s, multiplo de 64 y nunca menos de 384 (con
+/// muy poco contexto el modelo repite o inventa).
+fn audio_ctx(samples: usize) -> i32 {
+    let frames = samples * 50 / crate::SAMPLE_RATE as usize;
+    ((frames + 128).div_ceil(64) * 64).clamp(384, 1500) as i32
+}
+
+/// Saca las oraciones repetidas seguidas ("X. X. X." → "X."): con contexto recortado los
+/// modelos chicos a veces entran en bucle.
+fn dedupe(text: &str) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    let mut start = 0;
+    let b = text.as_bytes();
+    for (i, &c) in b.iter().enumerate() {
+        let end = matches!(c, b'.' | b'?' | b'!') && (i + 1 == b.len() || b[i + 1] == b' ');
+        if end || i + 1 == b.len() {
+            let s = text[start..=i].trim();
+            if !s.is_empty() && !out.last().is_some_and(|l| l.eq_ignore_ascii_case(s)) {
+                out.push(s);
+            }
+            start = i + 1;
+        }
+    }
+    out.join(" ")
+}
+
 pub fn clean(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut depth = 0i32;
@@ -92,7 +133,7 @@ pub fn clean(text: &str) -> String {
             _ => {}
         }
     }
-    let out = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    let out = dedupe(&out.split_whitespace().collect::<Vec<_>>().join(" "));
     if HALLUCINATIONS.contains(&out.to_lowercase().as_str()) {
         return String::new();
     }
@@ -101,7 +142,21 @@ pub fn clean(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::clean;
+    use super::{audio_ctx, clean};
+
+    #[test]
+    fn saca_oraciones_repetidas() {
+        assert_eq!(clean("Hola, que tal? Hola, que tal? Bien."), "Hola, que tal? Bien.");
+        assert_eq!(clean("Uno. Dos. Uno."), "Uno. Dos. Uno.");
+        assert_eq!(clean("version 1.5 lista"), "version 1.5 lista");
+    }
+
+    #[test]
+    fn audio_ctx_a_la_medida() {
+        assert_eq!(audio_ctx(16_000), 384);
+        assert_eq!(audio_ctx(16_000 * 8), 576);
+        assert_eq!(audio_ctx(16_000 * 40), 1500);
+    }
 
     #[test]
     fn limpia_alucinaciones() {
