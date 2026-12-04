@@ -25,6 +25,31 @@ theme) that screen sharing, recordings and screenshots can't see.
 ╰──────────────────────────────────────────────╯
 ```
 
+## Requirements
+
+**Minimum:** Windows 10 1809 or later, 64-bit, a CPU with AVX2 (Intel 2013+, AMD 2015+), 4 GB of
+RAM, WebView2 (built into Windows 11). Deepgram needs an internet connection; Whisper doesn't.
+
+**Recommended:** 4+ cores / 8 threads from 2018 on and 8 GB of RAM for Whisper `base`; 6+ cores
+and 16 GB for `small`. With Deepgram any PC that runs the meeting app is enough.
+
+Measured on an i5-12600KF (10 cores / 16 threads) with Windows 11, release build:
+
+| | RAM | CPU |
+|---|---|---|
+| Window open, not listening (Umbra + its WebView2 processes) | ~170 MB private | ~0 % |
+| Listening with Deepgram | a few MB more (no model; not measured) | ~0 %; upload 256 kbps per side (~115 MB per hour) |
+| Listening with Whisper `tiny` / `base` / `small` | + 230 / 340 / 780 MB | bursts on 8 threads while transcribing, ~0 % in silence |
+
+Whisper time per sentence, from the end of the sentence to the text:
+
+| Model | Download | Per sentence | Average CPU while people talk non-stop |
+|---|---|---|---|
+| `tiny` | 75 MB | ~0.15 s (rough in Spanish) | ~0.3 cores |
+| `base` (recommended) | 142 MB | ~0.3 s | ~0.9 cores |
+| `small` | 466 MB | ~1 s | ~3 cores |
+| `turbo` | 547 MB | 5–15 s: not usable live on a CPU | |
+
 ## How it works
 
 1. **Capture** with WASAPI: the whole system output, or one app and its child processes (only the
@@ -61,31 +86,6 @@ claude mcp add --transport http umbra http://127.0.0.1:47330/mcp --header "Autho
 ```
 
 Tools: `wait`, `answer`, `transcript`, `status`.
-
-## Resources and requirements
-
-Measured on an i5-12600KF (10 cores / 16 threads) with Windows 11, release build:
-
-| | RAM | CPU |
-|---|---|---|
-| Window open, not listening (Umbra + its WebView2 processes) | ~170 MB private | ~0 % |
-| Listening with Deepgram | a few MB more (no model; not measured) | ~0 %; upload 256 kbps per side (~115 MB per hour) |
-| Listening with Whisper `tiny` / `base` / `small` | + 230 / 340 / 780 MB | bursts on 8 threads while transcribing, ~0 % in silence |
-
-Whisper time per sentence, from the end of the sentence to the text:
-
-| Model | Download | Per sentence | Average CPU while people talk non-stop |
-|---|---|---|---|
-| `tiny` | 75 MB | ~0.15 s (rough in Spanish) | ~0.3 cores |
-| `base` (recommended) | 142 MB | ~0.3 s | ~0.9 cores |
-| `small` | 466 MB | ~1 s | ~3 cores |
-| `turbo` | 547 MB | 5–15 s: not usable live on a CPU | |
-
-**Minimum:** Windows 10 1809 or later, 64-bit, a CPU with AVX2 (Intel 2013+, AMD 2015+), 4 GB of
-RAM, WebView2 (built into Windows 11). Deepgram needs an internet connection; Whisper doesn't.
-
-**Recommended:** 4+ cores / 8 threads from 2018 on and 8 GB of RAM for Whisper `base`; 6+ cores
-and 16 GB for `small`. With Deepgram any PC that runs the meeting app is enough.
 
 ## Hotkeys
 
