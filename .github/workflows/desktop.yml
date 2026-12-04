@@ -121,24 +121,32 @@ jobs:
           npx tauri build --config "{\"version\":\"$V\",\"bundle\":{\"createUpdaterArtifacts\":$FIRMA}}"
 
       # whisper.cpp tiene que correr en cualquier CPU con AVX2: si sus librerias traen una
-      # instruccion AVX-512 (registros zmm), se compilo con las del runner. Se mira solo
-      # ggml/whisper y no todo umbra.exe: el runtime de C de MSVC trae unas pocas que usa
-      # solo si la CPU las tiene.
+      # instruccion AVX-512 (registros zmm), se compilo con las del runner. Se mira
+      # ggml/whisper y no todo umbra.exe: el runtime de C de MSVC trae unas pocas (~26) que
+      # usa solo si la CPU las tiene. Si no aparecen las librerias, se cuenta en el exe con
+      # un umbral: el whisper compilado con AVX-512 traia ~10.800.
       - name: No AVX-512
         if: github.ref == 'refs/heads/main' || steps.version.outputs.version
         shell: bash
         run: |
-          # La compilacion mas nueva (la cache puede guardar alguna vieja de otra version).
-          OUT=$(ls -td target/release/build/whisper-rs-sys-*/out/lib 2>/dev/null | head -1 || true)
-          LIBS=$(ls "$OUT"/*.lib 2>/dev/null || true)
-          [ -n "$LIBS" ] || { echo "::error::no se encontraron las librerias de whisper.cpp"; exit 1; }
-          N=0
-          for f in $LIBS; do
-            n=$("/c/Program Files/LLVM/bin/llvm-objdump.exe" -d --no-show-raw-insn "$f" | grep -c 'zmm' || true)
-            echo "$(basename "$f"): $n"
-            N=$((N + n))
-          done
-          if [ "$N" != "0" ]; then echo "::error::whisper.cpp trae AVX-512: se cerraria en PCs sin AVX-512"; exit 1; fi
+          OBJDUMP="/c/Program Files/LLVM/bin/llvm-objdump.exe"
+          zmm() { "$OBJDUMP" -d --no-show-raw-insn "$1" | grep -c 'zmm' || true; }
+          LIBS=$(find target/release/build -path '*whisper-rs-sys-*' \( -name 'ggml*.lib' -o -name 'whisper.lib' \) 2>/dev/null || true)
+          if [ -n "$LIBS" ]; then
+            N=0
+            for f in $LIBS; do
+              n=$(zmm "$f")
+              echo "$f: $n"
+              N=$((N + n))
+            done
+            if [ "$N" != "0" ]; then echo "::error::whisper.cpp trae AVX-512: se cerraria en PCs sin AVX-512"; exit 1; fi
+          else
+            echo "::warning::no se encontraron las librerias de whisper.cpp; se revisa umbra.exe"
+            find target/release/build -maxdepth 3 -path '*whisper-rs-sys-*' 2>/dev/null | head -40 || true
+            N=$(zmm target/release/umbra.exe)
+            echo "umbra.exe: $N"
+            if [ "$N" -gt 200 ]; then echo "::error::umbra.exe trae AVX-512 de whisper.cpp: se cerraria en PCs sin AVX-512"; exit 1; fi
+          fi
 
       - name: Publish release
         if: steps.version.outputs.version
