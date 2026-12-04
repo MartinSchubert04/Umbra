@@ -64,8 +64,13 @@ jobs:
       # Los tags solo pueden leer la cache de main: por eso main la deja con lo de release
       # ya compilado (ver "Calentar cache") y el tag compila solo Umbra. whisper.cpp (cmake)
       # queda adentro de target/: es lo que mas tarda y se compila una sola vez.
+      # La key incluye .cargo/config.toml: el build script de whisper-rs-sys no se vuelve a
+      # correr cuando cambian las variables GGML_*/CMAKE_*, y sin esto la cache seguia
+      # trayendo un whisper.cpp compilado con GGML_NATIVE (AVX-512 del runner, crash en PCs
+      # sin AVX-512 como los Intel de 12a gen).
       - uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ hashFiles('.cargo/config.toml') }}
           workspaces: .
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
@@ -114,6 +119,16 @@ jobs:
             echo "::warning::Falta el secret TAURI_SIGNING_PRIVATE_KEY: esta version no se ofrece como actualizacion automatica."
           fi
           npx tauri build --config "{\"version\":\"$V\",\"bundle\":{\"createUpdaterArtifacts\":$FIRMA}}"
+
+      # El exe tiene que correr en cualquier CPU con AVX2: si aparece una instruccion
+      # AVX-512 (registros zmm), whisper.cpp se compilo con las del runner.
+      - name: No AVX-512
+        if: github.ref == 'refs/heads/main' || steps.version.outputs.version
+        shell: bash
+        run: |
+          N=$("/c/Program Files/LLVM/bin/llvm-objdump.exe" -d --no-show-raw-insn target/release/umbra.exe | grep -c 'zmm' || true)
+          echo "Instrucciones AVX-512: $N"
+          if [ "$N" != "0" ]; then echo "::error::umbra.exe trae AVX-512: se cerraria en PCs sin AVX-512"; exit 1; fi
 
       - name: Publish release
         if: steps.version.outputs.version
