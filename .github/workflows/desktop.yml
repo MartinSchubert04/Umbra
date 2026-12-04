@@ -129,8 +129,8 @@ jobs:
         shell: bash
         run: |
           # La compilacion mas nueva (la cache puede guardar alguna vieja de otra version).
-          OUT=$(ls -td target/release/build/whisper-rs-sys-*/out/lib 2>/dev/null | head -1)
-          LIBS=$(ls "$OUT"/*.lib 2>/dev/null)
+          OUT=$(ls -td target/release/build/whisper-rs-sys-*/out/lib 2>/dev/null | head -1 || true)
+          LIBS=$(ls "$OUT"/*.lib 2>/dev/null || true)
           [ -n "$LIBS" ] || { echo "::error::no se encontraron las librerias de whisper.cpp"; exit 1; }
           N=0
           for f in $LIBS; do
